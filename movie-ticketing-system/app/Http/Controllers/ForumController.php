@@ -1,0 +1,495 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use App\Models\Post;
+use App\Models\Hashtag;
+use App\Models\Comment;
+use App\Models\PostLike;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+
+class ForumController extends Controller
+{
+    /**
+     * Display the forum page.
+     */
+    public function index(Request $request)
+    {
+        $search = $request->get('search');
+        $hashtag = $request->get('hashtag');
+        $sort = $request->get('sort', 'recent');
+
+        // Get posts directly from database instead of API call
+        $postsQuery = Post::with(['author', 'hashtags', 'likes', 'comments'])
+            ->where('status', 'published');
+
+        // Apply search filter
+        if (!empty($search)) {
+            $postsQuery->where(function ($query) use ($search) {
+                $query->where('title', 'like', "%{$search}%")
+                      ->orWhere('content', 'like', "%{$search}%");
+            });
+        }
+
+        // Apply hashtag filter
+        if (!empty($hashtag)) {
+            $postsQuery->whereHas('hashtags', function ($query) use ($hashtag) {
+                $query->where('hashtag', $hashtag);
+            });
+        }
+
+        // Apply sorting
+        $posts = $postsQuery->sortBy($sort)->paginate(10);
+
+        // Get popular hashtags directly from database
+        $hashtags = Hashtag::withCount('posts')
+            ->orderBy('posts_count', 'desc')
+            ->limit(10)
+            ->get();
+
+        return view('forum.index', compact('posts', 'hashtags', 'search', 'hashtag', 'sort'));
+    }
+
+    /**
+     * Display the create post page.
+     */
+    public function create()
+    {
+        return view('forum.create');
+    }
+
+    /**
+     * Handle post creation form submission.
+     */
+    public function store(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'title' => 'required|string|min:3|max:200',
+            'content' => 'required|string|min:10|max:5000',
+            'hashtags' => 'nullable|string|max:200',
+            'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:5120', // 5MB max
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()
+                ->withErrors($validator)
+                ->withInput()
+                ->with('error', 'Please fix the validation errors.');
+        }
+
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->route('login')->with('error', 'Please log in to create a post.');
+        }
+
+        // Create the post
+        $post = Post::create([
+            'title' => $request->title,
+            'content' => $request->content,
+            'author_id' => $user->id,
+            'status' => 'published',
+        ]);
+
+        // Handle image uploads
+        if ($request->hasFile('images')) {
+            $imagePaths = [];
+            foreach ($request->file('images') as $image) {
+                $path = $image->store('forum/posts', 'public');
+                $imagePaths[] = $path;
+            }
+            $post->image_path = implode('|', $imagePaths);
+            $post->save();
+        }
+
+        // Process hashtags
+        if (!empty($request->hashtags)) {
+            $this->processHashtags($post->id, $request->hashtags);
+        }
+
+        return redirect()->route('forum.index')
+            ->with('success', 'Post created successfully!');
+    }
+
+    /**
+     * Display the post history page.
+     */
+    public function history(Request $request)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->route('login')->with('error', 'Please log in to view your post history.');
+        }
+
+        $search = $request->get('search');
+        $sort = $request->get('sort', 'recent');
+
+        // Get user posts directly from database
+        $postsQuery = $user->posts()->with(['hashtags', 'likes', 'comments']);
+
+        // Apply search filter
+        if (!empty($search)) {
+            $postsQuery->where(function ($query) use ($search) {
+                $query->where('title', 'like', "%{$search}%")
+                      ->orWhere('content', 'like', "%{$search}%");
+            });
+        }
+
+        // Apply sorting
+        $posts = $postsQuery->sortBy($sort)->paginate(10);
+
+        // Calculate user statistics
+        $stats = [
+            'total_posts' => $user->posts()->count(),
+            'total_likes_received' => $user->posts()->withCount('likes')->get()->sum('likes_count'),
+            'total_comments_received' => $user->posts()->withCount('comments')->get()->sum('comments_count'),
+            'total_likes_given' => $user->likes()->count(),
+            'total_comments_made' => $user->comments()->where('is_deleted', false)->count(),
+        ];
+
+        return view('forum.history', compact('posts', 'stats', 'search', 'sort'));
+    }
+
+    /**
+     * Handle post like/unlike.
+     */
+    public function toggleLike(Request $request, $id)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->back()->with('error', 'Please log in to like posts.');
+        }
+
+        $post = Post::findOrFail($id);
+        $like = PostLike::where('post_id', $id)
+                       ->where('user_id', $user->id)
+                       ->first();
+
+        if ($like) {
+            $like->delete();
+            $liked = false;
+        } else {
+            PostLike::create([
+                'post_id' => $id,
+                'user_id' => $user->id
+            ]);
+            $liked = true;
+        }
+
+        return redirect()->back()->with('success', $liked ? 'Post liked!' : 'Post unliked!');
+    }
+
+    /**
+     * Handle comment submission.
+     */
+    public function addComment(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'content' => 'required|string|min:1|max:1000',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', 'Invalid comment.');
+        }
+
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->back()->with('error', 'Please log in to comment.');
+        }
+
+        $post = Post::findOrFail($id);
+
+        Comment::create([
+            'post_id' => $id,
+            'user_id' => $user->id,
+            'content' => $request->content,
+            'is_deleted' => false,
+        ]);
+
+        return redirect()->back()->with('success', 'Comment added successfully!');
+    }
+
+    /**
+     * Handle post deletion.
+     */
+    public function deletePost(Request $request, $id)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->back()->with('error', 'Please log in to delete posts.');
+        }
+
+        $post = Post::findOrFail($id);
+
+        // Check if user owns the post
+        if ($post->author_id !== $user->id) {
+            return redirect()->back()->with('error', 'You can only delete your own posts.');
+        }
+
+        $post->delete();
+
+        return redirect()->back()->with('success', 'Post deleted successfully!');
+    }
+
+    /**
+     * Display the edit post page.
+     */
+    public function edit($id)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->route('login')->with('error', 'Please log in to edit posts.');
+        }
+
+        $post = Post::findOrFail($id);
+
+        // Check if user owns the post
+        if ($post->author_id !== $user->id) {
+            return redirect()->back()->with('error', 'You can only edit your own posts.');
+        }
+
+        return view('forum.edit', compact('post'));
+    }
+
+    /**
+     * Handle post updating.
+     */
+    public function update(Request $request, $id)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->route('login')->with('error', 'Please log in to edit posts.');
+        }
+
+        $post = Post::findOrFail($id);
+
+        // Check if user owns the post
+        if ($post->author_id !== $user->id) {
+            return redirect()->back()->with('error', 'You can only edit your own posts.');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'title' => 'required|string|min:3|max:200',
+            'content' => 'required|string|min:10|max:5000',
+            'hashtags' => 'nullable|string|max:200',
+            'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:5120',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()
+                ->withErrors($validator)
+                ->withInput()
+                ->with('error', 'Please fix the validation errors.');
+        }
+
+        // Update post
+        $post->update([
+            'title' => $request->title,
+            'content' => $request->content,
+        ]);
+
+        // Handle new image uploads
+        if ($request->hasFile('images')) {
+            $imagePaths = [];
+            foreach ($request->file('images') as $image) {
+                $path = $image->store('forum/posts', 'public');
+                $imagePaths[] = $path;
+            }
+            
+            // Append to existing images
+            $existingImages = $post->image_path ? explode('|', $post->image_path) : [];
+            $allImages = array_merge($existingImages, $imagePaths);
+            $post->image_path = implode('|', $allImages);
+            $post->save();
+        }
+
+        // Handle image deletion
+        if ($request->has('delete_images')) {
+            $imagesToDelete = explode('|', $request->delete_images);
+            $existingImages = $post->image_path ? explode('|', $post->image_path) : [];
+            $remainingImages = array_diff($existingImages, $imagesToDelete);
+            $post->image_path = implode('|', $remainingImages);
+            $post->save();
+        }
+
+        // Process hashtags
+        if (!empty($request->hashtags)) {
+            // Remove existing hashtags
+            $post->hashtags()->detach();
+            // Add new hashtags
+            $this->processHashtags($post->id, $request->hashtags);
+        }
+
+        return redirect()->route('forum.history')->with('success', 'Post updated successfully!');
+    }
+
+    /**
+     * Handle post editing (legacy method for API compatibility).
+     */
+    public function editPost(Request $request, $id)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->back()->with('error', 'Please log in to edit posts.');
+        }
+
+        $post = Post::findOrFail($id);
+
+        // Check if user owns the post
+        if ($post->author_id !== $user->id) {
+            return redirect()->back()->with('error', 'You can only edit your own posts.');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'title' => 'required|string|min:3|max:200',
+            'content' => 'required|string|min:10|max:5000',
+            'hashtags' => 'nullable|string|max:200',
+            'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:5120',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()
+                ->withErrors($validator)
+                ->withInput()
+                ->with('error', 'Please fix the validation errors.');
+        }
+
+        // Update post
+        $post->update([
+            'title' => $request->title,
+            'content' => $request->content,
+        ]);
+
+        // Handle new image uploads
+        if ($request->hasFile('images')) {
+            $imagePaths = [];
+            foreach ($request->file('images') as $image) {
+                $path = $image->store('forum/posts', 'public');
+                $imagePaths[] = $path;
+            }
+            
+            // Append to existing images
+            $existingImages = $post->image_path ? explode('|', $post->image_path) : [];
+            $allImages = array_merge($existingImages, $imagePaths);
+            $post->image_path = implode('|', $allImages);
+            $post->save();
+        }
+
+        // Handle image deletion
+        if ($request->has('delete_images')) {
+            $imagesToDelete = explode('|', $request->delete_images);
+            $existingImages = $post->image_path ? explode('|', $post->image_path) : [];
+            $remainingImages = array_diff($existingImages, $imagesToDelete);
+            $post->image_path = implode('|', $remainingImages);
+            $post->save();
+        }
+
+        // Process hashtags
+        if (!empty($request->hashtags)) {
+            // Remove existing hashtags
+            $post->hashtags()->detach();
+            // Add new hashtags
+            $this->processHashtags($post->id, $request->hashtags);
+        }
+
+        return redirect()->back()->with('success', 'Post updated successfully!');
+    }
+
+    /**
+     * Process hashtags for a post.
+     */
+    private function processHashtags($postId, $hashtagsText)
+    {
+        // Extract hashtags from text
+        preg_match_all('/#(\w+)/', $hashtagsText, $matches);
+        $hashtags = $matches[1];
+
+        foreach ($hashtags as $hashtag) {
+            // Create or find hashtag
+            $hashtagModel = Hashtag::firstOrCreate(['hashtag' => $hashtag]);
+
+            // Attach to post if not already attached
+            $post = Post::find($postId);
+            if ($post && !$post->hashtags->contains($hashtagModel->id)) {
+                $post->hashtags()->attach($hashtagModel->id);
+            }
+        }
+    }
+
+    /**
+     * Get post statistics.
+     */
+    public function getPostStats($id)
+    {
+        $post = Post::findOrFail($id);
+        
+        return response()->json([
+            'like_count' => $post->likes()->count(),
+            'comment_count' => $post->comments()->where('is_deleted', false)->count(),
+            'view_count' => $post->view_count ?? 0,
+        ]);
+    }
+
+    /**
+     * Get user statistics.
+     */
+    public function getUserStats()
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
+
+        $stats = [
+            'total_posts' => $user->posts()->count(),
+            'total_likes_received' => $user->posts()->withCount('likes')->get()->sum('likes_count'),
+            'total_comments_received' => $user->posts()->withCount('comments')->get()->sum('comments_count'),
+            'total_likes_given' => $user->likes()->count(),
+            'total_comments_made' => $user->comments()->where('is_deleted', false)->count(),
+        ];
+
+        return response()->json($stats);
+    }
+
+    /**
+     * Search posts with AJAX.
+     */
+    public function searchPosts(Request $request)
+    {
+        $searchTerm = $request->get('search', '');
+        $hashtagFilter = $request->get('hashtag', '');
+        $sortBy = $request->get('sort', 'recent');
+
+        $postsQuery = Post::with(['author', 'hashtags', 'likes', 'comments'])
+            ->where('status', 'published');
+
+        if (!empty($searchTerm)) {
+            $postsQuery->where(function ($query) use ($searchTerm) {
+                $query->where('title', 'like', "%{$searchTerm}%")
+                      ->orWhere('content', 'like', "%{$searchTerm}%");
+            });
+        }
+
+        if (!empty($hashtagFilter)) {
+            $postsQuery->whereHas('hashtags', function ($query) use ($hashtagFilter) {
+                $query->where('hashtag', $hashtagFilter);
+            });
+        }
+
+        $posts = $postsQuery->sortBy($sortBy)->paginate(10);
+
+        return response()->json([
+            'success' => true,
+            'posts' => $posts->items(),
+            'pagination' => [
+                'current_page' => $posts->currentPage(),
+                'last_page' => $posts->lastPage(),
+                'per_page' => $posts->perPage(),
+                'total' => $posts->total(),
+            ]
+        ]);
+    }
+}

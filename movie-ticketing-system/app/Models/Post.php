@@ -4,39 +4,192 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use App\Events\PostCreated;
+use App\Events\PostUpdated;
+use App\Events\PostDeleted;
 
 class Post extends Model
 {
     use HasFactory;
 
-    protected $primaryKey = 'postID';
-    
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var array<int, string>
+     */
     protected $fillable = [
-        'userID', 'postTitle', 'postContent', 'noOfLikes', 'noOfComments', 'createdTime'
+        'title',
+        'content',
+        'image_path',
+        'author_id',
+        'status',
+        'view_count',
     ];
 
-    public function user()
+    /**
+     * The attributes that should be cast.
+     *
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+        'view_count' => 'integer',
+    ];
+
+    /**
+     * Get the author that owns the post.
+     */
+    public function author(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'userID', 'userID');
+        return $this->belongsTo(User::class, 'author_id');
     }
 
-    public function comments()
+    /**
+     * Get the comments for the post.
+     */
+    public function comments(): HasMany
     {
-        return $this->hasMany(Comment::class, 'postID', 'postID');
+        return $this->hasMany(Comment::class)->whereNull('parent_comment_id');
     }
 
-    public function postHashtags()
+    /**
+     * Get all comments including replies for the post.
+     */
+    public function allComments(): HasMany
     {
-        return $this->hasMany(PostHashtag::class, 'postID', 'postID');
+        return $this->hasMany(Comment::class);
     }
 
-    public function postLikes()
+    /**
+     * Get the likes for the post.
+     */
+    public function likes(): HasMany
     {
-        return $this->hasMany(PostLike::class, 'postID', 'postID');
+        return $this->hasMany(PostLike::class);
     }
 
-    public function hashtags()
+    /**
+     * Get the hashtags for the post.
+     */
+    public function hashtags(): BelongsToMany
     {
-        return $this->belongsToMany(Hashtag::class, 'post_hashtags', 'postID', 'hashtagID');
+        return $this->belongsToMany(Hashtag::class, 'post_hashtags');
+    }
+
+    /**
+     * Get the post images as an array.
+     */
+    public function getImagesAttribute()
+    {
+        if (empty($this->image_path)) {
+            return [];
+        }
+
+        $separators = [',', '|', ';'];
+        $images = [];
+        
+        foreach ($separators as $separator) {
+            if (strpos($this->image_path, $separator) !== false) {
+                $images = array_filter(
+                    array_map('trim', explode($separator, $this->image_path)),
+                    function($path) {
+                        return !empty($path) && $path !== 'null';
+                    }
+                );
+                break;
+            }
+        }
+
+        if (empty($images) && !empty($this->image_path)) {
+            $images = [$this->image_path];
+        }
+
+        return array_values($images);
+    }
+
+    /**
+     * Get the like count for the post.
+     */
+    public function getLikeCountAttribute()
+    {
+        return $this->likes()->count();
+    }
+
+    /**
+     * Get the comment count for the post.
+     */
+    public function getCommentCountAttribute()
+    {
+        return $this->comments()->count();
+    }
+
+    /**
+     * Check if the current user has liked this post.
+     */
+    public function isLikedBy($userId)
+    {
+        return $this->likes()->where('user_id', $userId)->exists();
+    }
+
+    /**
+     * Scope to filter posts by search term.
+     */
+    public function scopeSearch($query, $searchTerm)
+    {
+        if (empty($searchTerm)) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($searchTerm) {
+            $q->where('title', 'like', "%{$searchTerm}%")
+              ->orWhere('content', 'like', "%{$searchTerm}%");
+        });
+    }
+
+    /**
+     * Scope to filter posts by hashtag.
+     */
+    public function scopeByHashtag($query, $hashtag)
+    {
+        return $query->whereHas('hashtags', function ($q) use ($hashtag) {
+            $q->where('hashtag', $hashtag);
+        });
+    }
+
+    /**
+     * Scope to sort posts.
+     */
+    public function scopeSortBy($query, $sortBy)
+    {
+        switch ($sortBy) {
+            case 'popular':
+                return $query->withCount('likes')->orderBy('likes_count', 'desc')->orderBy('created_at', 'desc');
+            case 'comments':
+                return $query->withCount('comments')->orderBy('comments_count', 'desc')->orderBy('created_at', 'desc');
+            case 'least_popular':
+                return $query->withCount('likes')->orderBy('likes_count', 'asc')->orderBy('created_at', 'asc');
+            case 'least_comments':
+                return $query->withCount('comments')->orderBy('comments_count', 'asc')->orderBy('created_at', 'asc');
+            case 'least_recent':
+                return $query->orderBy('created_at', 'asc');
+            case 'recent':
+            default:
+                return $query->orderBy('created_at', 'desc');
+        }
+    }
+
+    /**
+     * Boot the model and register observers.
+     */
+    protected static function boot()
+    {
+        parent::boot();
+
+        // Register the observer
+        static::observe(\App\Observers\PostObserver::class);
     }
 }

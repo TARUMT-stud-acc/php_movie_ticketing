@@ -14,12 +14,14 @@ return new class extends Migration
     public function up()
     {
         Schema::create('comments', function (Blueprint $table) {
-            $table->id('commentID');
+            $table->id();
             $table->foreignId('userID')->constrained('users', 'userID');
             $table->foreignId('postID')->constrained('posts', 'postID');
-            $table->text('commentContent');
+            table->foreignId('parent_comment_id')->nullable()->constrained('comments')->onDelete('cascade');
+            $table->text('content');
             $table->integer('commentnoOfLikes')->default(0);
             $table->timestamp('commentTime')->useCurrent();
+            $table->boolean('is_deleted')->default(false);
             $table->timestamps();
         });
     }

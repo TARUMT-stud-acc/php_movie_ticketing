@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\UserApiController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\BookingHistoryController;
+use App\Http\Controllers\ForumController;
 
 // ==========================================
 // CUSTOMER AUTHENTICATION ROUTES
@@ -137,6 +138,39 @@ Route::get('/error', function () {
     return view('error');
 })->name('error');
 
+Route::get('/', function () {
+    return redirect('/forum');
+});
+
+// Forum routes
+Route::get('/forum', [ForumController::class, 'index'])->name('forum.index');
+Route::get('/forum/create', [ForumController::class, 'create'])->name('forum.create');
+Route::post('/forum', [ForumController::class, 'store'])->name('forum.store');
+Route::get('/forum/history', [ForumController::class, 'history'])->name('forum.history');
+
+// Post interaction routes
+Route::post('/forum/{id}/like', [ForumController::class, 'toggleLike'])->name('forum.like');
+Route::post('/forum/{id}/comment', [ForumController::class, 'addComment'])->name('forum.comment');
+Route::delete('/forum/{id}', [ForumController::class, 'deletePost'])->name('forum.delete');
+Route::get('/forum/{id}/edit', [ForumController::class, 'edit'])->name('forum.edit');
+Route::put('/forum/{id}', [ForumController::class, 'update'])->name('forum.update');
+
+// Statistics routes
+Route::get('/forum/{id}/stats', [ForumController::class, 'getPostStats'])->name('forum.stats');
+Route::get('/user/stats', [ForumController::class, 'getUserStats'])->name('user.stats');
+
+// Search routes
+Route::get('/forum/search', [ForumController::class, 'searchPosts'])->name('forum.search');
+
+// Real-time routes
+Route::get('/realtime/stream', [App\Http\Controllers\RealtimeController::class, 'stream'])->name('realtime.stream');
+Route::get('/realtime/stats', [App\Http\Controllers\RealtimeController::class, 'getStats'])->name('realtime.stats');
+Route::get('/realtime/post/{id}', [App\Http\Controllers\RealtimeController::class, 'getPostUpdates'])->name('realtime.post');
+Route::get('/realtime/user/{id}', [App\Http\Controllers\RealtimeController::class, 'getUserActivity'])->name('realtime.user');
+Route::post('/realtime/broadcast', [App\Http\Controllers\RealtimeController::class, 'broadcastEvent'])->name('realtime.broadcast');
+Route::get('/realtime/dashboard', function () {
+    return view('realtime-dashboard');
+})->name('realtime.dashboard');
 
 // Test page route
 Route::get('/test-api', function () {

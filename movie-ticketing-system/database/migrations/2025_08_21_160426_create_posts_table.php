@@ -14,10 +14,11 @@ return new class extends Migration
     public function up()
     {
         Schema::create('posts', function (Blueprint $table) {
-            $table->id('postID');
+            $table->id();
             $table->foreignId('userID')->constrained('users', 'userID');
-            $table->string('postTitle');
-            $table->text('postContent');
+            $table->string('title');
+            $table->text('content');
+            $table->string('image_path')->nullable();
             $table->integer('noOfLikes')->default(0);
             $table->integer('noOfComments')->default(0);
             $table->timestamp('createdTime')->useCurrent();

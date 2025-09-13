@@ -14,7 +14,7 @@ return new class extends Migration
     public function up()
     {
         Schema::create('post_likes', function (Blueprint $table) {
-            $table->id('postLikeID');
+            $table->id();
             $table->foreignId('userID')->constrained('users', 'userID');
             $table->foreignId('postID')->constrained('posts', 'postID');
             $table->timestamp('postLikeTime')->useCurrent();

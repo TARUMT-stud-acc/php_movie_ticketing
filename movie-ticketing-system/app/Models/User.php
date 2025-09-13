@@ -97,4 +97,28 @@ class User extends Authenticatable
         $this->attributes['phone'] = $value;
         $this->attributes['phoneNo'] = $value; // For compatibility
     }
+
+        /**
+     * Get the posts for the user.
+     */
+    public function posts()
+    {
+        return $this->hasMany(Post::class, 'author_id');
+    }
+
+    /**
+     * Get the comments for the user.
+     */
+    public function comments()
+    {
+        return $this->hasMany(Comment::class, 'user_id');
+    }
+
+    /**
+     * Get the likes for the user.
+     */
+    public function likes()
+    {
+        return $this->hasMany(PostLike::class, 'user_id');
+    }
 }

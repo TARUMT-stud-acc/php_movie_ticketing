@@ -117,6 +117,15 @@ return [
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
         ],
+
+         // Forum-specific logging channel
+         'forum' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/forum.log'),
+            'level' => env('LOG_LEVEL', 'debug'),
+            'days' => 30,
+            'replace_placeholders' => true,
+        ],
     ],
 
 ];

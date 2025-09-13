@@ -14,8 +14,8 @@ return new class extends Migration
     public function up()
     {
         Schema::create('hashtags', function (Blueprint $table) {
-            $table->id('hashtagID');
-            $table->string('hashtagName')->unique();
+            $table->id();
+            $table->string('hashtag')->unique();
             $table->timestamps();
         });
     }

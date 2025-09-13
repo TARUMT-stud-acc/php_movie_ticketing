@@ -8,6 +8,8 @@ use App\Http\Controllers\HallManagementController;
 use App\Http\Controllers\SeatManagementController;
 use App\Http\Controllers\Api\UserApiController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\Api\ForumController;
+use App\Http\Controllers\Api\PostController;
 /*
 |--------------------------------------------------------------------------
 | API Routes for User Module Integration
@@ -41,4 +43,23 @@ Route::prefix('v1')->group(function () {
 
     Route::get('/singlebooking/{id}', [BookingController::class, 'singleBooking']);
     Route::get('/allbooking', [BookingController::class, 'allBooking']);
+
+    Route::get('/forum', [ForumController::class, 'index']);
+    Route::get('/forum/hashtags', [ForumController::class, 'hashtags']);
+    Route::get('/forum/{id}', [ForumController::class, 'show']);
+    Route::get('/forum/{id}/comments', [ForumController::class, 'getComments']);
+});
+
+// Protected routes (require authentication)
+Route::middleware('auth:sanctum')->group(function () {
+    // Forum interactions
+    Route::post('/forum/{id}/like', [ForumController::class, 'toggleLike']);
+    Route::post('/forum/{id}/comments', [ForumController::class, 'addComment']);
+    Route::delete('/comments/{id}', [ForumController::class, 'deleteComment']);
+    
+    // Post management
+    Route::post('/posts', [PostController::class, 'store']);
+    Route::put('/posts/{id}', [PostController::class, 'update']);
+    Route::delete('/posts/{id}', [PostController::class, 'destroy']);
+    Route::get('/posts/user-posts', [PostController::class, 'userPosts']);
 });
