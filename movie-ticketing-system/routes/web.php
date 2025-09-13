@@ -172,6 +172,19 @@ Route::get('/realtime/dashboard', function () {
     return view('realtime-dashboard');
 })->name('realtime.dashboard');
 
+// Test endpoint for realtime connection
+Route::get('/realtime/test', function () {
+    if (!session('user_id')) {
+        return response('Unauthorized', 401);
+    }
+    
+    return response()->json([
+        'status' => 'ok',
+        'user_id' => session('user_id'),
+        'message' => 'Realtime test endpoint working'
+    ]);
+})->name('realtime.test');
+
 // Test page route
 Route::get('/test-api', function () {
     return view('test-api');

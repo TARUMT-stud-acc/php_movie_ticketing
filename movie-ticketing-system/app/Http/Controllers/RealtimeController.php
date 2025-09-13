@@ -58,8 +58,13 @@ class RealtimeController extends Controller
         $maxDuration = 300; // 5 minutes max connection time
         $connectionStart = time();
 
+        \Log::info('Starting realtime stream for user: ' . $user->userID);
+
         // Send initial connection event
-        $this->sendSSE("connection", "connected", 0);
+        if (!$this->sendSSE("connection", "connected", 0)) {
+            \Log::error('Failed to send initial connection event');
+            return;
+        }
 
         while (true) {
             // Check if connection has been running too long
@@ -80,11 +85,19 @@ class RealtimeController extends Controller
             }
 
             // Get recent forum activity
-            $updates = $this->getRecentUpdates($lastEventId);
-            
-            foreach ($updates as $update) {
-                $this->sendSSE($update['event'], $update['data'], $update['id']);
-                $lastEventId = $update['id'];
+            try {
+                $updates = $this->getRecentUpdates($lastEventId);
+                
+                foreach ($updates as $update) {
+                    if (!$this->sendSSE($update['event'], $update['data'], $update['id'])) {
+                        \Log::error('Failed to send SSE event: ' . $update['event']);
+                        break 2; // Break out of both loops
+                    }
+                    $lastEventId = $update['id'];
+                }
+            } catch (\Exception $e) {
+                \Log::error('Error in realtime stream loop: ' . $e->getMessage());
+                break;
             }
 
             // Sleep for 1 second before checking again
@@ -164,46 +177,54 @@ class RealtimeController extends Controller
         }
 
         // Get recent comments (last 5 minutes)
-        $recentComments = Comment::with(['user', 'post'])
-            ->where('created_at', '>', now()->subMinutes(5))
-            ->where('id', '>', $lastEventId)
-            ->orderBy('id', 'asc')
-            ->limit(10)
-            ->get();
+        try {
+            $recentComments = Comment::with(['user', 'post'])
+                ->where('created_at', '>', now()->subMinutes(5))
+                ->where('id', '>', $lastEventId)
+                ->orderBy('id', 'asc')
+                ->limit(10)
+                ->get();
 
-        foreach ($recentComments as $comment) {
-            $updates[] = [
-                'id' => $comment->id + 100000, // Offset to avoid ID conflicts
-                'event' => 'comment.added',
-                'data' => [
-                    'comment' => $this->formatCommentData($comment),
-                    'post' => $this->formatPostData($comment->post),
-                    'timestamp' => $comment->created_at->toISOString()
-                ]
-            ];
+            foreach ($recentComments as $comment) {
+                $updates[] = [
+                    'id' => $comment->id + 100000, // Offset to avoid ID conflicts
+                    'event' => 'comment.added',
+                    'data' => [
+                        'comment' => $this->formatCommentData($comment),
+                        'post' => $this->formatPostData($comment->post),
+                        'timestamp' => $comment->created_at->toISOString()
+                    ]
+                ];
+            }
+        } catch (\Exception $e) {
+            \Log::error('Error fetching comments for realtime updates: ' . $e->getMessage());
         }
 
         // Get recent likes (last 5 minutes)
-        $recentLikes = PostLike::with(['user', 'post'])
-            ->where('created_at', '>', now()->subMinutes(5))
-            ->where('id', '>', $lastEventId)
-            ->orderBy('id', 'asc')
-            ->limit(10)
-            ->get();
+        try {
+            $recentLikes = PostLike::with(['user', 'post'])
+                ->where('created_at', '>', now()->subMinutes(5))
+                ->where('id', '>', $lastEventId)
+                ->orderBy('id', 'asc')
+                ->limit(10)
+                ->get();
 
-        foreach ($recentLikes as $like) {
-            $updates[] = [
-                'id' => $like->id + 200000, // Offset to avoid ID conflicts
-                'event' => 'post.liked',
-                'data' => [
-                    'post_id' => $like->post_id,
-                    'user' => $this->formatUserData($like->user),
-                    'post' => $this->formatPostData($like->post),
-                    'action' => 'liked',
-                    'like_count' => $like->post->likes()->count(),
-                    'timestamp' => $like->created_at->toISOString()
-                ]
-            ];
+            foreach ($recentLikes as $like) {
+                $updates[] = [
+                    'id' => $like->id + 200000, // Offset to avoid ID conflicts
+                    'event' => 'post.liked',
+                    'data' => [
+                        'post_id' => $like->postID,
+                        'user' => $this->formatUserData($like->user),
+                        'post' => $this->formatPostData($like->post),
+                        'action' => 'liked',
+                        'like_count' => $like->post->likes()->count(),
+                        'timestamp' => $like->created_at->toISOString()
+                    ]
+                ];
+            }
+        } catch (\Exception $e) {
+            \Log::error('Error fetching likes for realtime updates: ' . $e->getMessage());
         }
 
         return $updates;

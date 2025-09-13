@@ -20,8 +20,8 @@ class PostLikeObserver
         
         // Log the activity
         \Log::info('Post liked', [
-            'post_id' => $postLike->post_id,
-            'user_id' => $postLike->user_id,
+            'post_id' => $postLike->postID,
+            'user_id' => $postLike->userID,
             'liked_at' => $postLike->created_at
         ]);
     }
@@ -39,8 +39,8 @@ class PostLikeObserver
         
         // Log the activity
         \Log::info('Post unliked', [
-            'post_id' => $postLike->post_id,
-            'user_id' => $postLike->user_id,
+            'post_id' => $postLike->postID,
+            'user_id' => $postLike->userID,
             'unliked_at' => now()
         ]);
     }
