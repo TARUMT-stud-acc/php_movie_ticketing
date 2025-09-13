@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class ForumController extends Controller
 {
@@ -17,7 +18,7 @@ class ForumController extends Controller
         $sort = $request->get('sort', 'recent');
 
         // Make API call to get posts
-        $apiUrl = config('app.url') . '/api/forum';
+        $apiUrl = config('app.url') . '/api/v1/forum';
         $params = array_filter([
             'search' => $search,
             'hashtag' => $hashtag,
@@ -29,35 +30,35 @@ class ForumController extends Controller
         
         if ($response->successful()) {
             $responseData = $response->json();
-            $meta = $responseData['meta'] ?? [];
             
-            $posts = (object) [
-                'data' => $responseData['data'] ?? [],
-                'current_page' => $meta['current_page'] ?? 1,
-                'last_page' => $meta['last_page'] ?? 1,
-                'per_page' => $meta['per_page'] ?? 10,
-                'total' => $meta['total'] ?? 0,
-                'prev_page_url' => ($meta['current_page'] ?? 1) > 1 
-                    ? request()->fullUrlWithQuery(['page' => ($meta['current_page'] ?? 1) - 1]) 
-                    : null,
-                'next_page_url' => ($meta['current_page'] ?? 1) < ($meta['last_page'] ?? 1) 
-                    ? request()->fullUrlWithQuery(['page' => ($meta['current_page'] ?? 1) + 1]) 
-                    : null,
-            ];
+            // Create a simple stdClass object to avoid any pagination issues
+            $posts = new \stdClass();
+            $posts->data = $responseData['data'] ?? [];
+            $meta = $responseData['meta'] ?? [];
+            $posts->current_page = $meta['current_page'] ?? 1;
+            $posts->last_page = $meta['last_page'] ?? 1;
+            $posts->per_page = $meta['per_page'] ?? 10;
+            $posts->total = $meta['total'] ?? 0;
+            $posts->prev_page_url = ($meta['current_page'] ?? 1) > 1 
+                ? request()->fullUrlWithQuery(['page' => ($meta['current_page'] ?? 1) - 1]) 
+                : null;
+            $posts->next_page_url = ($meta['current_page'] ?? 1) < ($meta['last_page'] ?? 1) 
+                ? request()->fullUrlWithQuery(['page' => ($meta['current_page'] ?? 1) + 1]) 
+                : null;
         } else {
-            $posts = (object) [
-                'data' => [],
-                'current_page' => 1,
-                'last_page' => 1,
-                'per_page' => 10,
-                'total' => 0,
-                'prev_page_url' => null,
-                'next_page_url' => null,
-            ];
+            // Create empty object for failed requests
+            $posts = new \stdClass();
+            $posts->data = [];
+            $posts->current_page = 1;
+            $posts->last_page = 1;
+            $posts->per_page = 10;
+            $posts->total = 0;
+            $posts->prev_page_url = null;
+            $posts->next_page_url = null;
         }
 
         // Get popular hashtags
-        $hashtagsResponse = Http::get(config('app.url') . '/api/forum/hashtags');
+        $hashtagsResponse = Http::get(config('app.url') . '/api/v1/forum/hashtags');
         $hashtags = $hashtagsResponse->successful() ? $hashtagsResponse->json()['data'] : [];
 
         return view('forum.index', compact('posts', 'hashtags', 'search', 'hashtag', 'sort'));
