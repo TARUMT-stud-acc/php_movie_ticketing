@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <title>CinemaHub - Movie Ticketing System</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     
     <!-- Fonts & Icons -->
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -123,6 +124,13 @@
     </footer>
     @endif
     
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script>
+        // Set up CSRF token for AJAX requests
+        window.axios.defaults.headers.common['X-CSRF-TOKEN'] = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        window.axios.defaults.headers.common['Accept'] = 'application/json';
+        window.axios.defaults.headers.common['Content-Type'] = 'application/json';
+    </script>
     <!-- Page-specific scripts -->
     @stack('scripts')
 </body>
