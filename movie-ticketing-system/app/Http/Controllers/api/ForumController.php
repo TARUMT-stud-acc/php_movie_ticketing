@@ -41,13 +41,21 @@ class ForumController extends Controller
         $posts = $query->paginate(10);
 
         // Transform posts for API response
-        $posts->getCollection()->transform(function ($post) {
+        $transformedPosts = collect($posts->items())->map(function ($post) {
             return $this->transformPost($post);
         });
 
         return response()->json([
             'success' => true,
-            'data' => $posts,
+            'data' => $transformedPosts,
+            'meta' => [
+                'current_page' => $posts->currentPage(),
+                'last_page' => $posts->lastPage(),
+                'per_page' => $posts->perPage(),
+                'total' => $posts->total(),
+                'from' => $posts->firstItem(),
+                'to' => $posts->lastItem(),
+            ],
             'message' => 'Posts retrieved successfully'
         ]);
     }

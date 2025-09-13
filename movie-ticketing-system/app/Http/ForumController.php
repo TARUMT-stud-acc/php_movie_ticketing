@@ -25,8 +25,7 @@ class ForumController extends Controller
         ]);
 
         $response = Http::get($apiUrl, $params);
-        $responseData = $response->successful() ? $response->json()['data'] : [];
-        $posts = $responseData['data'] ?? $responseData;
+        $posts = $response->successful() ? $response->json()['data'] : [];
 
         // Get popular hashtags
         $hashtagsResponse = Http::get(config('app.url') . '/api/forum/hashtags');
@@ -63,9 +62,8 @@ class ForumController extends Controller
             'Accept' => 'application/json'
         ])->get($apiUrl, $params);
 
-        $responseData = $response->successful() ? $response->json()['data'] : [];
-        $data = is_array($responseData) && isset($responseData['data']) ? $responseData : $responseData;
-        $posts = $data['posts'] ?? $data;
+        $data = $response->successful() ? $response->json()['data'] : [];
+        $posts = $data['posts'] ?? [];
         $stats = $data['stats'] ?? [];
 
         return view('forum.history', compact('posts', 'stats', 'search', 'sort'));
