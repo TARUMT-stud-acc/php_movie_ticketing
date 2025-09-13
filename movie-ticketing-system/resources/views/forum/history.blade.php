@@ -527,7 +527,7 @@
         </div>
 
         <div class="posts-grid posts-list" id="posts-container">
-            @forelse($posts->data as $post)
+            @forelse($posts as $post)
                 <div class="post-card" data-post-id="{{ $post['id'] }}">
                     <div class="post-header">
                         <div class="post-meta">
@@ -595,18 +595,18 @@
         </div>
 
         <!-- Pagination -->
-        @if($posts->last_page > 1)
+        @if($posts->lastPage() > 1)
             <div class="pagination" style="text-align: center; margin-top: 2rem;">
-                @if($posts->current_page > 1)
-                    <a href="{{ $posts->prev_page_url }}" class="btn btn-secondary">Previous</a>
+                @if($posts->currentPage() > 1)
+                    <a href="{{ $posts->previousPageUrl() }}" class="btn btn-secondary">Previous</a>
                 @endif
                 
                 <span style="margin: 0 1rem; color: rgba(255, 255, 255, 0.7);">
-                    Page {{ $posts->current_page }} of {{ $posts->last_page }}
+                    Page {{ $posts->currentPage() }} of {{ $posts->lastPage() }}
                 </span>
                 
-                @if($posts->current_page < $posts->last_page)
-                    <a href="{{ $posts->next_page_url }}" class="btn btn-secondary">Next</a>
+                @if($posts->currentPage() < $posts->lastPage())
+                    <a href="{{ $posts->nextPageUrl() }}" class="btn btn-secondary">Next</a>
                 @endif
             </div>
         @endif

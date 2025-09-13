@@ -434,7 +434,7 @@
         <div class="posts-section">
             <h3>Recent Discussions</h3>
             <div id="posts-container">
-                @forelse($posts->data as $post)
+                @forelse($posts as $post)
                     <div class="post-item" data-post-id="{{ $post['id'] }}">
                         <div class="post-header">
                             <div class="post-author">
@@ -524,18 +524,18 @@
             </div>
 
             <!-- Pagination -->
-            @if($posts->last_page > 1)
+            @if($posts->lastPage() > 1)
                 <div class="pagination">
-                    @if($posts->current_page > 1)
-                        <a href="{{ $posts->prev_page_url }}" class="btn btn-secondary">Previous</a>
+                    @if($posts->currentPage() > 1)
+                        <a href="{{ $posts->previousPageUrl() }}" class="btn btn-secondary">Previous</a>
                     @endif
                     
                     <span class="pagination-info">
-                        Page {{ $posts->current_page }} of {{ $posts->last_page }}
+                        Page {{ $posts->currentPage() }} of {{ $posts->lastPage() }}
                     </span>
                     
-                    @if($posts->current_page < $posts->last_page)
-                        <a href="{{ $posts->next_page_url }}" class="btn btn-secondary">Next</a>
+                    @if($posts->currentPage() < $posts->lastPage())
+                        <a href="{{ $posts->nextPageUrl() }}" class="btn btn-secondary">Next</a>
                     @endif
                 </div>
             @endif
