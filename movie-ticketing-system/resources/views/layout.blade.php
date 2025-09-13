@@ -28,7 +28,7 @@
             <nav class="main-nav">
                 <ul class="nav-list">
                     <li><a href="{{ url('/') }}">HOME</a></li>
-                    <li><a href="{{ url('/movies') }}">MOVIES</a></li>
+                    <li><a href="{{ url('/bookings') }}">MOVIES</a></li>
                     <li><a href="{{ url('/forum') }}">FORUM</a></li>
                     @if(session('user_name'))
                     <li class="dropdown">
@@ -36,7 +36,7 @@
                         <ul class="dropdown-menu">
                             <li><a href="{{ route('profile.index') }}">My Profile</a></li>
                             <li><a href="{{ route('booking.history') }}">Booking History</a></li>
-                            <li><a href="{{ url('/post-history') }}">Post History</a></li>
+                            <li><a href="{{ route('forum.history') }}">Post History</a></li>
                             <li class="divider"></li>
                             <li><a href="{{ route('logout') }}" class="logout-link">Logout</a></li>
                         </ul>
