@@ -472,7 +472,7 @@
                                 </form>
                             </div>
                             <div class="stat-item">
-                                <button class="comment-toggle-btn" onclick="toggleComments({{ $post['id'] }})">
+                                <button class="comment-toggle-btn" data-post-id="{{ $post['id'] }}">
                                     <i class="fas fa-comment"></i>
                                     <span class="comment-count">{{ $post['comment_count'] }}</span>
                                 </button>
@@ -564,6 +564,14 @@ document.addEventListener('DOMContentLoaded', function() {
             alert.style.opacity = '0';
             setTimeout(() => alert.remove(), 300);
         }, 5000);
+    });
+
+    // Add event listeners for comment toggle buttons
+    document.querySelectorAll('.comment-toggle-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const postId = this.getAttribute('data-post-id');
+            toggleComments(postId);
+        });
     });
 });
 </script>
