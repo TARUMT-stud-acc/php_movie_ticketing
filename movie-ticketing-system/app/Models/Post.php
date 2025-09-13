@@ -24,7 +24,7 @@ class Post extends Model
         'title',
         'content',
         'image_path',
-        'author_id',
+        'userID',
         'status',
         'view_count',
     ];
@@ -45,7 +45,7 @@ class Post extends Model
      */
     public function author(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'author_id');
+        return $this->belongsTo(User::class, 'userID', 'userID');
     }
 
     /**

@@ -51,7 +51,7 @@ class PostController extends Controller
                 'title' => $request->title,
                 'content' => $request->content,
                 'image_path' => implode(';', $imagePaths),
-                'author_id' => Auth::id(),
+                'userID' => Auth::user()->userID,
                 'status' => 'published'
             ]);
 
@@ -82,7 +82,7 @@ class PostController extends Controller
     public function update(Request $request, $id): JsonResponse
     {
         $post = Post::where('id', $id)
-                   ->where('author_id', Auth::id())
+                   ->where('userID', Auth::user()->userID)
                    ->first();
 
         if (!$post) {
@@ -164,7 +164,7 @@ class PostController extends Controller
     public function destroy($id): JsonResponse
     {
         $post = Post::where('id', $id)
-                   ->where('author_id', Auth::id())
+                   ->where('userID', Auth::user()->userID)
                    ->first();
 
         if (!$post) {
@@ -203,7 +203,7 @@ class PostController extends Controller
     {
         $query = Post::with(['author', 'hashtags'])
                     ->withCount(['comments', 'likes'])
-                    ->where('author_id', Auth::id());
+                    ->where('userID', Auth::user()->userID);
 
         // Apply search filter
         if ($request->has('search') && !empty($request->search)) {
@@ -279,11 +279,11 @@ class PostController extends Controller
     {
         $userId = Auth::id();
         
-        $totalPosts = Post::where('author_id', $userId)->count();
-        $totalLikes = Post::where('author_id', $userId)
+        $totalPosts = Post::where('userID', $userId)->count();
+        $totalLikes = Post::where('userID', $userId)
                          ->join('post_likes', 'posts.id', '=', 'post_likes.post_id')
                          ->count();
-        $totalComments = Post::where('author_id', $userId)
+        $totalComments = Post::where('userID', $userId)
                             ->join('comments', 'posts.id', '=', 'comments.post_id')
                             ->where('comments.is_deleted', false)
                             ->count();

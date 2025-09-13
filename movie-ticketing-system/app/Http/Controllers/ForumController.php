@@ -89,7 +89,7 @@ class ForumController extends Controller
         $post = Post::create([
             'title' => $request->title,
             'content' => $request->input('content'),
-            'author_id' => $user->id,
+            'userID' => $user->userID,
             'status' => 'published',
         ]);
 
@@ -127,7 +127,7 @@ class ForumController extends Controller
         $sort = $request->get('sort', 'recent');
 
         // Get user posts directly from database
-        $postsQuery = Post::where('author_id', $user->id)->with(['hashtags', 'likes', 'comments']);
+        $postsQuery = Post::where('userID', $user->userID)->with(['hashtags', 'likes', 'comments']);
 
         // Apply search filter
         if (!empty($search)) {
@@ -142,9 +142,9 @@ class ForumController extends Controller
 
         // Calculate user statistics
         $stats = [
-            'total_posts' => Post::where('author_id', $user->id)->count(),
-            'total_likes_received' => Post::where('author_id', $user->id)->withCount('likes')->get()->sum('likes_count'),
-            'total_comments_received' => Post::where('author_id', $user->id)->withCount('comments')->get()->sum('comments_count'),
+            'total_posts' => Post::where('userID', $user->userID)->count(),
+            'total_likes_received' => Post::where('userID', $user->userID)->withCount('likes')->get()->sum('likes_count'),
+            'total_comments_received' => Post::where('userID', $user->userID)->withCount('comments')->get()->sum('comments_count'),
             'total_likes_given' => PostLike::where('user_id', $user->id)->count(),
             'total_comments_made' => Comment::where('user_id', $user->id)->where('is_deleted', false)->count(),
         ];
@@ -224,7 +224,7 @@ class ForumController extends Controller
         $post = Post::findOrFail($id);
 
         // Check if user owns the post
-        if ($post->author_id !== $user->id) {
+        if ($post->userID !== $user->userID) {
             return redirect()->back()->with('error', 'You can only delete your own posts.');
         }
 
@@ -246,7 +246,7 @@ class ForumController extends Controller
         $post = Post::findOrFail($id);
 
         // Check if user owns the post
-        if ($post->author_id !== $user->id) {
+        if ($post->userID !== $user->userID) {
             return redirect()->back()->with('error', 'You can only edit your own posts.');
         }
 
@@ -266,7 +266,7 @@ class ForumController extends Controller
         $post = Post::findOrFail($id);
 
         // Check if user owns the post
-        if ($post->author_id !== $user->id) {
+        if ($post->userID !== $user->userID) {
             return redirect()->back()->with('error', 'You can only edit your own posts.');
         }
 
@@ -338,7 +338,7 @@ class ForumController extends Controller
         $post = Post::findOrFail($id);
 
         // Check if user owns the post
-        if ($post->author_id !== $user->id) {
+        if ($post->userID !== $user->userID) {
             return redirect()->back()->with('error', 'You can only edit your own posts.');
         }
 
@@ -443,9 +443,9 @@ class ForumController extends Controller
         }
 
         $stats = [
-            'total_posts' => Post::where('author_id', $user->id)->count(),
-            'total_likes_received' => Post::where('author_id', $user->id)->withCount('likes')->get()->sum('likes_count'),
-            'total_comments_received' => Post::where('author_id', $user->id)->withCount('comments')->get()->sum('comments_count'),
+            'total_posts' => Post::where('userID', $user->userID)->count(),
+            'total_likes_received' => Post::where('userID', $user->userID)->withCount('likes')->get()->sum('likes_count'),
+            'total_comments_received' => Post::where('userID', $user->userID)->withCount('comments')->get()->sum('comments_count'),
             'total_likes_given' => PostLike::where('user_id', $user->id)->count(),
             'total_comments_made' => Comment::where('user_id', $user->id)->where('is_deleted', false)->count(),
         ];
