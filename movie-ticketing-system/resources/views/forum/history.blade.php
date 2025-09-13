@@ -527,7 +527,7 @@
         </div>
 
         <div class="posts-grid posts-list" id="posts-container">
-            @forelse($posts as $post)
+            @forelse($posts->data as $post)
                 <div class="post-card" data-post-id="{{ $post['id'] }}">
                     <div class="post-header">
                         <div class="post-meta">

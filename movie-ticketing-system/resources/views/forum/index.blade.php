@@ -434,7 +434,7 @@
         <div class="posts-section">
             <h3>Recent Discussions</h3>
             <div id="posts-container">
-                @forelse($posts as $post)
+                @forelse($posts->data as $post)
                     <div class="post-item" data-post-id="{{ $post['id'] }}">
                         <div class="post-header">
                             <div class="post-author">
