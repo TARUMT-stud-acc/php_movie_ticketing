@@ -15,7 +15,7 @@ return new class extends Migration
     {
         Schema::create('posts', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('userID')->constrained('users', 'userID');
+            $table->foreignId('userID')->constrained('users', 'id');
             $table->string('title');
             $table->text('content');
             $table->string('image_path')->nullable();

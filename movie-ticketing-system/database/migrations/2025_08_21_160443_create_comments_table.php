@@ -15,8 +15,8 @@ return new class extends Migration
     {
         Schema::create('comments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('userID')->constrained('users', 'userID');
-            $table->foreignId('postID')->constrained('posts', 'postID');
+            $table->foreignId('userID')->constrained('users', 'id');
+            $table->foreignId('postID')->constrained('posts', 'id');
             $table->foreignId('parent_comment_id')->nullable()->constrained('comments')->onDelete('cascade');
             $table->text('content');
             $table->integer('commentnoOfLikes')->default(0);
