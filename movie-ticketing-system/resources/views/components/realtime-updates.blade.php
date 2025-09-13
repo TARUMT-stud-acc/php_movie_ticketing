@@ -204,7 +204,10 @@ class RealtimeManager {
     }
 
     init() {
-        this.setupStatusIndicator();
+        if (!this.setupStatusIndicator()) {
+            console.error('Failed to initialize realtime component - required DOM elements missing');
+            return;
+        }
         this.startConnection();
         this.setupEventHandlers();
     }
@@ -216,6 +219,13 @@ class RealtimeManager {
         this.notificationsContainer = document.getElementById('realtime-notifications');
         this.onlineUsers = document.getElementById('online-users');
         this.onlineCount = document.getElementById('online-count');
+        
+        // Check if required elements exist
+        if (!this.statusIndicator || !this.statusText || !this.activityFeed || !this.notificationsContainer) {
+            console.error('Required DOM elements not found for realtime component');
+            return false;
+        }
+        return true;
     }
 
     startConnection() {
@@ -364,6 +374,11 @@ class RealtimeManager {
     }
 
     addToActivityFeed(activity) {
+        if (!this.activityFeed) {
+            console.error('Activity feed element not found');
+            return;
+        }
+        
         const activityItem = document.createElement('div');
         activityItem.className = `activity-item ${activity.type}`;
         activityItem.innerHTML = `
@@ -379,7 +394,10 @@ class RealtimeManager {
         }
         
         // Show activity feed
-        document.getElementById('live-activity').style.display = 'block';
+        const liveActivity = document.getElementById('live-activity');
+        if (liveActivity) {
+            liveActivity.style.display = 'block';
+        }
     }
 
     addPostToForum(post) {
@@ -473,7 +491,7 @@ class RealtimeManager {
             <div class="post-stats">
                 <div class="stat-item">
                     <form method="POST" action="/forum/${post.id}/like" class="like-form">
-                        <input type="hidden" name="_token" value="${document.querySelector('meta[name="csrf-token"]').getAttribute('content')}">
+                        <input type="hidden" name="_token" value="${this.getCsrfToken()}">
                         <button type="submit" class="like-btn">
                             <i class="fas fa-heart"></i>
                             <span class="like-count">${post.like_count}</span>
@@ -490,7 +508,7 @@ class RealtimeManager {
             <div class="comments-section" id="comments-${post.id}" style="display: none;">
                 <div class="comments-list" id="comments-list-${post.id}"></div>
                 <form class="comment-form" method="POST" action="/forum/${post.id}/comment">
-                    <input type="hidden" name="_token" value="${document.querySelector('meta[name="csrf-token"]').getAttribute('content')}">
+                    <input type="hidden" name="_token" value="${this.getCsrfToken()}">
                     <input type="text" name="content" placeholder="Write a comment..." class="comment-input" required>
                     <button type="submit" class="comment-submit">Post</button>
                 </form>
@@ -517,6 +535,11 @@ class RealtimeManager {
     }
 
     showNotification(message, type = 'info') {
+        if (!this.notificationsContainer) {
+            console.error('Notifications container not found');
+            return;
+        }
+        
         const notification = document.createElement('div');
         notification.className = `notification ${type}`;
         notification.innerHTML = `
@@ -535,8 +558,12 @@ class RealtimeManager {
     }
 
     updateStatus(status, text) {
-        this.statusIndicator.className = `status-indicator ${status}`;
-        this.statusText.textContent = text;
+        if (this.statusIndicator) {
+            this.statusIndicator.className = `status-indicator ${status}`;
+        }
+        if (this.statusText) {
+            this.statusText.textContent = text;
+        }
     }
 
     showOnlineUsers() {
@@ -544,8 +571,12 @@ class RealtimeManager {
         fetch('/realtime/stats')
             .then(response => response.json())
             .then(data => {
-                this.onlineCount.textContent = data.online_users;
-                this.onlineUsers.style.display = 'flex';
+                if (this.onlineCount) {
+                    this.onlineCount.textContent = data.online_users;
+                }
+                if (this.onlineUsers) {
+                    this.onlineUsers.style.display = 'flex';
+                }
             })
             .catch(error => {
                 console.error('Error fetching online users:', error);
@@ -577,6 +608,11 @@ class RealtimeManager {
                 e.target.parentElement.remove();
             }
         });
+    }
+
+    getCsrfToken() {
+        const token = document.querySelector('meta[name="csrf-token"]');
+        return token ? token.getAttribute('content') : '';
     }
 
     disconnect() {
