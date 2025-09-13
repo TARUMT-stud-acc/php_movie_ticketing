@@ -33,16 +33,6 @@ class User extends Authenticatable
         return $this->hasMany(Booking::class, 'userID', 'userID');
     }
 
-    public function posts()
-    {
-        return $this->hasMany(Post::class, 'userID', 'userID');
-    }
-
-    public function comments()
-    {
-        return $this->hasMany(Comment::class, 'userID', 'userID');
-    }
-
     public function postLikes()
     {
         return $this->hasMany(PostLike::class, 'userID', 'userID');

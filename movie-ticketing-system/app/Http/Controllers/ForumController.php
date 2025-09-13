@@ -24,8 +24,7 @@ class ForumController extends Controller
         $sort = $request->get('sort', 'recent');
 
         // Get posts directly from database instead of API call
-        $postsQuery = Post::with(['author', 'hashtags', 'likes', 'comments'])
-            ->where('status', 'published');
+        $postsQuery = Post::with(['author', 'hashtags', 'likes', 'comments']);
 
         // Apply search filter
         if (!empty($search)) {
@@ -89,7 +88,7 @@ class ForumController extends Controller
         // Create the post
         $post = Post::create([
             'title' => $request->title,
-            'content' => $request->content,
+            'content' => $request->input('content'),
             'author_id' => $user->id,
             'status' => 'published',
         ]);
@@ -128,7 +127,7 @@ class ForumController extends Controller
         $sort = $request->get('sort', 'recent');
 
         // Get user posts directly from database
-        $postsQuery = $user->posts()->with(['hashtags', 'likes', 'comments']);
+        $postsQuery = Post::where('author_id', $user->id)->with(['hashtags', 'likes', 'comments']);
 
         // Apply search filter
         if (!empty($search)) {
@@ -143,11 +142,11 @@ class ForumController extends Controller
 
         // Calculate user statistics
         $stats = [
-            'total_posts' => $user->posts()->count(),
-            'total_likes_received' => $user->posts()->withCount('likes')->get()->sum('likes_count'),
-            'total_comments_received' => $user->posts()->withCount('comments')->get()->sum('comments_count'),
-            'total_likes_given' => $user->likes()->count(),
-            'total_comments_made' => $user->comments()->where('is_deleted', false)->count(),
+            'total_posts' => Post::where('author_id', $user->id)->count(),
+            'total_likes_received' => Post::where('author_id', $user->id)->withCount('likes')->get()->sum('likes_count'),
+            'total_comments_received' => Post::where('author_id', $user->id)->withCount('comments')->get()->sum('comments_count'),
+            'total_likes_given' => PostLike::where('user_id', $user->id)->count(),
+            'total_comments_made' => Comment::where('user_id', $user->id)->where('is_deleted', false)->count(),
         ];
 
         return view('forum.history', compact('posts', 'stats', 'search', 'sort'));
@@ -205,7 +204,7 @@ class ForumController extends Controller
         Comment::create([
             'post_id' => $id,
             'user_id' => $user->id,
-            'content' => $request->content,
+            'content' => $request->input('content'),
             'is_deleted' => false,
         ]);
 
@@ -288,7 +287,7 @@ class ForumController extends Controller
         // Update post
         $post->update([
             'title' => $request->title,
-            'content' => $request->content,
+            'content' => $request->input('content'),
         ]);
 
         // Handle new image uploads
@@ -360,7 +359,7 @@ class ForumController extends Controller
         // Update post
         $post->update([
             'title' => $request->title,
-            'content' => $request->content,
+            'content' => $request->input('content'),
         ]);
 
         // Handle new image uploads
@@ -444,11 +443,11 @@ class ForumController extends Controller
         }
 
         $stats = [
-            'total_posts' => $user->posts()->count(),
-            'total_likes_received' => $user->posts()->withCount('likes')->get()->sum('likes_count'),
-            'total_comments_received' => $user->posts()->withCount('comments')->get()->sum('comments_count'),
-            'total_likes_given' => $user->likes()->count(),
-            'total_comments_made' => $user->comments()->where('is_deleted', false)->count(),
+            'total_posts' => Post::where('author_id', $user->id)->count(),
+            'total_likes_received' => Post::where('author_id', $user->id)->withCount('likes')->get()->sum('likes_count'),
+            'total_comments_received' => Post::where('author_id', $user->id)->withCount('comments')->get()->sum('comments_count'),
+            'total_likes_given' => PostLike::where('user_id', $user->id)->count(),
+            'total_comments_made' => Comment::where('user_id', $user->id)->where('is_deleted', false)->count(),
         ];
 
         return response()->json($stats);

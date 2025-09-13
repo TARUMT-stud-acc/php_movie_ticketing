@@ -16,7 +16,7 @@ return new class extends Migration
         Schema::create('comment_likes', function (Blueprint $table) {
             $table->id('commentLikesID');
             $table->foreignId('userID')->constrained('users', 'userID');
-            $table->foreignId('commentID')->constrained('comments', 'commentID');
+            $table->foreignId('commentID')->constrained('comments', 'id');
             $table->timestamp('commentLikeTime')->useCurrent();
             $table->timestamps();
             
