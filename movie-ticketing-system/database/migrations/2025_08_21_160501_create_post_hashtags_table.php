@@ -15,8 +15,8 @@ return new class extends Migration
     {
         Schema::create('post_hashtags', function (Blueprint $table) {
             $table->id('postHashtagID');
-            $table->foreignId('postID')->constrained()->onDelete('cascade');
-            $table->foreignId('hashtagID')->constrained()->onDelete('cascade');
+            $table->foreignId('postID')->constrained('posts', 'id')->onDelete('cascade');
+            $table->foreignId('hashtagID')->constrained('hashtags', 'id')->onDelete('cascade');
             $table->timestamps();
             
             $table->unique(['postID', 'hashtagID']);
