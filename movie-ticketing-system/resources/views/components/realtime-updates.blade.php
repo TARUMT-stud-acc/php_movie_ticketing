@@ -1,6 +1,6 @@
 @props(['userId' => null, 'postId' => null])
 
-<div id="realtime-container" class="realtime-container">
+<div id="realtime-container" class="realtime-container" data-user-id="{{ $userId ?? '' }}" data-post-id="{{ $postId ?? '' }}">
     <!-- Real-time status indicator -->
     <div id="realtime-status" class="realtime-status">
         <span class="status-indicator offline" id="status-indicator"></span>
@@ -198,8 +198,10 @@ class RealtimeManager {
         this.reconnectAttempts = 0;
         this.maxReconnectAttempts = 5;
         this.reconnectDelay = 1000;
-        this.userId = {{ $userId ?? 'null' }};
-        this.postId = {{ $postId ?? 'null' }};
+
+        const container = document.getElementById('realtime-container');
+        this.userId = container ? (container.dataset.userId || null) : null;
+        this.postId = container ? (container.dataset.postId || null) : null;
         this.init();
     }
 

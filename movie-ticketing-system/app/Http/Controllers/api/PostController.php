@@ -49,7 +49,7 @@ class PostController extends Controller
             // Create post
             $post = Post::create([
                 'title' => $request->title,
-                'content' => $request->content,
+                'content' => $request->input('content'),
                 'image_path' => implode(';', $imagePaths),
                 'userID' => Auth::user()->userID,
                 'status' => 'published'
@@ -133,7 +133,7 @@ class PostController extends Controller
             // Update post
             $post->update([
                 'title' => $request->title,
-                'content' => $request->content,
+                'content' => $request->input('content'),
                 'image_path' => implode(';', $currentImages)
             ]);
 
@@ -215,12 +215,23 @@ class PostController extends Controller
         $query->sortBy($sortBy);
 
         // Paginate results
-        $posts = $query->paginate(10);
+        $paginator = $query->paginate(10);
 
-        // Transform posts for API response
-        $posts->getCollection()->transform(function ($post) {
+        // Transform posts for API response without using getCollection()
+        $transformed = array_map(function ($post) {
             return $this->transformPost($post);
-        });
+        }, $paginator->items());
+
+        // Rebuild paginator array with transformed data (avoid calling toArray() on interface)
+        $posts = [
+            'data' => $transformed,
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'last_page' => $paginator->lastPage(),
+            'from' => $paginator->firstItem(),
+            'to' => $paginator->lastItem(),
+            'total' => $paginator->total(),
+        ];
 
         // Get user statistics
         $stats = $this->getUserStats();

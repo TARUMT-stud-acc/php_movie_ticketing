@@ -388,7 +388,8 @@ class RealtimeController extends Controller
                 event(new PostUpdated($data['post']));
                 break;
             case 'post.deleted':
-                event(new PostDeleted($data['post_id']));
+                $authorId = $data['author_id'] ?? $user->id;
+                event(new PostDeleted($data['post_id'], $authorId));
                 break;
             case 'comment.added':
                 event(new CommentAdded($data['comment'], $data['post']));
