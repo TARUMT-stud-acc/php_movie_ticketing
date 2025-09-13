@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Session;
 use App\Models\Post;
 use App\Models\Comment;
 use App\Models\PostLike;
+use App\Models\User;
 use App\Events\PostCreated;
 use App\Events\PostUpdated;
 use App\Events\PostDeleted;
@@ -21,7 +23,12 @@ class RealtimeController extends Controller
      */
     public function stream(Request $request)
     {
-        $user = Auth::user();
+        // Use custom session-based authentication
+        if (!Session::has('user_id')) {
+            return response('Unauthorized', 401);
+        }
+        
+        $user = User::where('userID', Session::get('user_id'))->first();
         if (!$user) {
             return response('Unauthorized', 401);
         }
@@ -241,7 +248,12 @@ class RealtimeController extends Controller
      */
     public function getStats()
     {
-        $user = Auth::user();
+        // Use custom session-based authentication
+        if (!Session::has('user_id')) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
+        
+        $user = User::where('userID', Session::get('user_id'))->first();
         if (!$user) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
@@ -378,7 +390,12 @@ class RealtimeController extends Controller
      */
     public function broadcastEvent(Request $request)
     {
-        $user = Auth::user();
+        // Use custom session-based authentication
+        if (!Session::has('user_id')) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
+        
+        $user = User::where('userID', Session::get('user_id'))->first();
         if (!$user) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }

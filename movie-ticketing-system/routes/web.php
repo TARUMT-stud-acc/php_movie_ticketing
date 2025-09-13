@@ -162,17 +162,15 @@ Route::get('/user/stats', [ForumController::class, 'getUserStats'])->name('user.
 // Search routes
 Route::get('/forum/search', [ForumController::class, 'searchPosts'])->name('forum.search');
 
-// Real-time routes (require authentication)
-Route::middleware('auth')->group(function () {
-    Route::get('/realtime/stream', [App\Http\Controllers\RealtimeController::class, 'stream'])->name('realtime.stream');
-    Route::get('/realtime/stats', [App\Http\Controllers\RealtimeController::class, 'getStats'])->name('realtime.stats');
-    Route::get('/realtime/post/{id}', [App\Http\Controllers\RealtimeController::class, 'getPostUpdates'])->name('realtime.post');
-    Route::get('/realtime/user/{id}', [App\Http\Controllers\RealtimeController::class, 'getUserActivity'])->name('realtime.user');
-    Route::post('/realtime/broadcast', [App\Http\Controllers\RealtimeController::class, 'broadcastEvent'])->name('realtime.broadcast');
-    Route::get('/realtime/dashboard', function () {
-        return view('realtime-dashboard');
-    })->name('realtime.dashboard');
-});
+// Real-time routes (custom authentication handled in controller)
+Route::get('/realtime/stream', [App\Http\Controllers\RealtimeController::class, 'stream'])->name('realtime.stream');
+Route::get('/realtime/stats', [App\Http\Controllers\RealtimeController::class, 'getStats'])->name('realtime.stats');
+Route::get('/realtime/post/{id}', [App\Http\Controllers\RealtimeController::class, 'getPostUpdates'])->name('realtime.post');
+Route::get('/realtime/user/{id}', [App\Http\Controllers\RealtimeController::class, 'getUserActivity'])->name('realtime.user');
+Route::post('/realtime/broadcast', [App\Http\Controllers\RealtimeController::class, 'broadcastEvent'])->name('realtime.broadcast');
+Route::get('/realtime/dashboard', function () {
+    return view('realtime-dashboard');
+})->name('realtime.dashboard');
 
 // Test page route
 Route::get('/test-api', function () {

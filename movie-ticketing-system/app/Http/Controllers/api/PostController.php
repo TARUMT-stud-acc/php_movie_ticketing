@@ -51,7 +51,7 @@ class PostController extends Controller
                 'title' => $request->title,
                 'content' => $request->input('content'),
                 'image_path' => implode(';', $imagePaths),
-                'userID' => Auth::user()->userID,
+                'userID' => session('user_id'),
                 'status' => 'published'
             ]);
 
@@ -82,7 +82,7 @@ class PostController extends Controller
     public function update(Request $request, $id): JsonResponse
     {
         $post = Post::where('id', $id)
-                   ->where('userID', Auth::user()->userID)
+                   ->where('userID', session('user_id'))
                    ->first();
 
         if (!$post) {
@@ -164,7 +164,7 @@ class PostController extends Controller
     public function destroy($id): JsonResponse
     {
         $post = Post::where('id', $id)
-                   ->where('userID', Auth::user()->userID)
+                   ->where('userID', session('user_id'))
                    ->first();
 
         if (!$post) {
@@ -203,7 +203,7 @@ class PostController extends Controller
     {
         $query = Post::with(['author', 'hashtags'])
                     ->withCount(['comments', 'likes'])
-                    ->where('userID', Auth::user()->userID);
+                    ->where('userID', session('user_id'));
 
         // Apply search filter
         if ($request->has('search') && !empty($request->search)) {
