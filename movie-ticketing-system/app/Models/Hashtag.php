@@ -24,7 +24,7 @@ class Hashtag extends Model
      */
     public function posts(): BelongsToMany
     {
-        return $this->belongsToMany(Post::class, 'post_hashtags');
+        return $this->belongsToMany(Post::class, 'post_hashtags', 'hashtagID', 'postID');
     }
 
     /**
