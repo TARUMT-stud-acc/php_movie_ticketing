@@ -21,11 +21,40 @@ class ForumController extends Controller
         $params = array_filter([
             'search' => $search,
             'hashtag' => $hashtag,
-            'sort' => $sort
+            'sort' => $sort,
+            'page' => $request->get('page', 1)
         ]);
 
         $response = Http::get($apiUrl, $params);
-        $posts = $response->successful() ? $response->json()['data'] : [];
+        
+        if ($response->successful()) {
+            $responseData = $response->json();
+            $meta = $responseData['meta'] ?? [];
+            
+            $posts = (object) [
+                'data' => $responseData['data'] ?? [],
+                'current_page' => $meta['current_page'] ?? 1,
+                'last_page' => $meta['last_page'] ?? 1,
+                'per_page' => $meta['per_page'] ?? 10,
+                'total' => $meta['total'] ?? 0,
+                'prev_page_url' => ($meta['current_page'] ?? 1) > 1 
+                    ? request()->fullUrlWithQuery(['page' => ($meta['current_page'] ?? 1) - 1]) 
+                    : null,
+                'next_page_url' => ($meta['current_page'] ?? 1) < ($meta['last_page'] ?? 1) 
+                    ? request()->fullUrlWithQuery(['page' => ($meta['current_page'] ?? 1) + 1]) 
+                    : null,
+            ];
+        } else {
+            $posts = (object) [
+                'data' => [],
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => 10,
+                'total' => 0,
+                'prev_page_url' => null,
+                'next_page_url' => null,
+            ];
+        }
 
         // Get popular hashtags
         $hashtagsResponse = Http::get(config('app.url') . '/api/forum/hashtags');

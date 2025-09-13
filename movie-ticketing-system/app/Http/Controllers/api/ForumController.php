@@ -172,8 +172,8 @@ class ForumController extends Controller
         $comment = Comment::create([
             'post_id' => $id,
             'user_id' => Auth::id(),
-            'parent_comment_id' => $request->parent_comment_id,
-            'content' => $request->content
+            'parent_comment_id' => $request->input('parent_comment_id'),
+            'content' => $request->input('content')
         ]);
 
         $comment->load('user');
