@@ -270,6 +270,18 @@ class RealtimeManager {
                 // Keep connection alive
             });
 
+            this.eventSource.addEventListener('connection', (event) => {
+                const data = JSON.parse(event.data);
+                if (data === 'connected') {
+                    this.updateStatus('online', 'Connected');
+                } else if (data === 'timeout') {
+                    this.updateStatus('offline', 'Connection Timeout');
+                    this.eventSource.close();
+                } else if (data === 'disconnected') {
+                    this.updateStatus('offline', 'Disconnected');
+                }
+            });
+
             this.eventSource.onerror = () => {
                 this.handleConnectionError();
             };
@@ -282,7 +294,13 @@ class RealtimeManager {
 
     handleConnectionError() {
         this.isConnected = false;
-        this.updateStatus('offline', 'Disconnected');
+        this.updateStatus('offline', 'Connection Error');
+        
+        // Close existing connection
+        if (this.eventSource) {
+            this.eventSource.close();
+            this.eventSource = null;
+        }
         
         if (this.reconnectAttempts < this.maxReconnectAttempts) {
             this.reconnectAttempts++;
@@ -292,7 +310,7 @@ class RealtimeManager {
                 this.startConnection();
             }, this.reconnectDelay * this.reconnectAttempts);
         } else {
-            this.updateStatus('offline', 'Connection Lost');
+            this.updateStatus('offline', 'Connection Lost - Please refresh the page');
         }
     }
 

@@ -33,12 +33,14 @@ class RealtimeController extends Controller
             return response('Unauthorized', 401);
         }
 
+        // Set proper SSE headers
         $response = new Response();
         $response->headers->set('Content-Type', 'text/event-stream');
         $response->headers->set('Cache-Control', 'no-cache');
         $response->headers->set('Connection', 'keep-alive');
         $response->headers->set('Access-Control-Allow-Origin', '*');
         $response->headers->set('Access-Control-Allow-Headers', 'Cache-Control');
+        $response->headers->set('X-Accel-Buffering', 'no'); // Disable nginx buffering
 
         return $response->setCallback(function () use ($user) {
             $this->streamForumUpdates($user);
@@ -53,13 +55,28 @@ class RealtimeController extends Controller
         $lastEventId = 0;
         $timeout = 30; // 30 seconds timeout
         $startTime = time();
+        $maxDuration = 300; // 5 minutes max connection time
+        $connectionStart = time();
+
+        // Send initial connection event
+        $this->sendSSE("connection", "connected", 0);
 
         while (true) {
-            // Check for timeout
+            // Check if connection has been running too long
+            if (time() - $connectionStart > $maxDuration) {
+                $this->sendSSE("connection", "timeout", $lastEventId);
+                break;
+            }
+
+            // Check for client disconnect
+            if (connection_aborted()) {
+                break;
+            }
+
+            // Check for timeout and send keepalive
             if (time() - $startTime > $timeout) {
-                $this->sendSSE("ping", "keepalive", $lastEventId);
+                $this->sendSSE("keepalive", "ping", $lastEventId);
                 $startTime = time();
-                continue;
             }
 
             // Get recent forum activity
@@ -73,6 +90,9 @@ class RealtimeController extends Controller
             // Sleep for 1 second before checking again
             sleep(1);
         }
+
+        // Send disconnect event
+        $this->sendSSE("connection", "disconnected", $lastEventId);
     }
 
     /**
@@ -80,14 +100,20 @@ class RealtimeController extends Controller
      */
     private function sendSSE($event, $data, $id)
     {
-        echo "id: {$id}\n";
-        echo "event: {$event}\n";
-        echo "data: " . json_encode($data) . "\n\n";
-        
-        if (ob_get_level()) {
-            ob_flush();
+        try {
+            echo "id: {$id}\n";
+            echo "event: {$event}\n";
+            echo "data: " . json_encode($data) . "\n\n";
+            
+            if (ob_get_level()) {
+                ob_flush();
+            }
+            flush();
+        } catch (\Exception $e) {
+            // Connection lost, stop streaming
+            return false;
         }
-        flush();
+        return true;
     }
 
     /**
