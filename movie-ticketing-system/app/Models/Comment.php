@@ -17,8 +17,8 @@ class Comment extends Model
      * @var array<int, string>
      */
     protected $fillable = [
-        'post_id',
-        'user_id',
+        'postID',
+        'userID',
         'parent_comment_id',
         'content',
         'is_deleted',
@@ -48,7 +48,7 @@ class Comment extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'userID', 'userID');
     }
 
     /**

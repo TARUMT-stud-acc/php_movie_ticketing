@@ -216,11 +216,24 @@ class RealtimeController extends Controller
     private function formatUserData($user)
     {
         return [
-            'id' => $user->id,
-            'name' => $user->name,
-            'initials' => $user->initials,
+            'id' => $user->userID,
+            'name' => $user->name ?? ($user->firstName . ' ' . $user->lastName),
+            'initials' => $this->getUserInitials($user),
             'avatar' => $user->avatar ?? null,
         ];
+    }
+
+    /**
+     * Get user initials
+     */
+    private function getUserInitials($user)
+    {
+        if ($user->name) {
+            $names = explode(' ', $user->name);
+            return strtoupper(substr($names[0], 0, 1) . (isset($names[1]) ? substr($names[1], 0, 1) : ''));
+        } else {
+            return strtoupper(substr($user->firstName, 0, 1) . substr($user->lastName, 0, 1));
+        }
     }
 
     /**

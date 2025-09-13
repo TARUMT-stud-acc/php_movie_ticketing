@@ -16,8 +16,8 @@ class PostLike extends Model
      * @var array<int, string>
      */
     protected $fillable = [
-        'post_id',
-        'user_id',
+        'postID',
+        'userID',
     ];
 
     /**
@@ -25,7 +25,7 @@ class PostLike extends Model
      */
     public function post(): BelongsTo
     {
-        return $this->belongsTo(Post::class);
+        return $this->belongsTo(Post::class, 'postID', 'id');
     }
 
     /**
@@ -33,7 +33,7 @@ class PostLike extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'userID', 'userID');
     }
 
     /**
