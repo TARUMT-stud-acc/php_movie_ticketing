@@ -7,7 +7,8 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/css/app.css', 
-                'resources/css/admin.css', 
+                'resources/css/admin.css',
+                'resources/css/PostHistory.css',
                 'resources/js/app.js'
             ],
             refresh: true,

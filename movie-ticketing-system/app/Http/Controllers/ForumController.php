@@ -151,9 +151,13 @@ class ForumController extends Controller
      */
     public function history(Request $request)
     {
-        $user = Auth::user();
-        if (!$user) {
+        if (!Session::has('user_id')) {
             return redirect()->route('login')->with('error', 'Please log in to view your post history.');
+        }
+
+        $user = \App\Models\User::where('userID', Session::get('user_id'))->first();
+        if (!$user) {
+            return redirect()->route('login')->with('error', 'User not found.');
         }
 
         $search = $request->get('search');
