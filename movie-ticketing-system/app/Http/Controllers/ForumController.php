@@ -8,6 +8,8 @@ use App\Models\Post;
 use App\Models\Hashtag;
 use App\Models\Comment;
 use App\Models\PostLike;
+use App\Events\PostLiked;
+use App\Events\CommentAdded;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -164,19 +166,26 @@ class ForumController extends Controller
         }
 
         $post = Post::findOrFail($id);
-        $like = PostLike::where('post_id', $id)
-                       ->where('user_id', $user->id)
+        $like = PostLike::where('postID', $id)
+                       ->where('userID', $user->userID)
                        ->first();
 
         if ($like) {
             $like->delete();
             $liked = false;
+            $action = 'unliked';
         } else {
-            PostLike::create([
-                'post_id' => $id,
-                'user_id' => $user->id
+            $like = PostLike::create([
+                'postID' => $id,
+                'userID' => $user->userID
             ]);
             $liked = true;
+            $action = 'liked';
+        }
+
+        // Dispatch PostLiked event for real-time updates
+        if ($like) {
+            event(new PostLiked($like, $action));
         }
 
         return redirect()->back()->with('success', $liked ? 'Post liked!' : 'Post unliked!');
@@ -202,12 +211,18 @@ class ForumController extends Controller
 
         $post = Post::findOrFail($id);
 
-        Comment::create([
-            'post_id' => $id,
-            'user_id' => $user->id,
+        $comment = Comment::create([
+            'postID' => $id,
+            'userID' => $user->userID,
             'content' => $request->input('content'),
             'is_deleted' => false,
         ]);
+
+        // Load the user relationship for the event
+        $comment->load('user');
+
+        // Dispatch CommentAdded event for real-time updates
+        event(new CommentAdded($comment));
 
         return redirect()->back()->with('success', 'Comment added successfully!');
     }

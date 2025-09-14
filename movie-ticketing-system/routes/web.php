@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MovieManagementController;
 use App\Http\Controllers\HallManagementController;
@@ -154,6 +155,20 @@ Route::post('/forum/{id}/comment', [ForumController::class, 'addComment'])->name
 Route::delete('/forum/{id}', [ForumController::class, 'deletePost'])->name('forum.delete');
 Route::get('/forum/{id}/edit', [ForumController::class, 'edit'])->name('forum.edit');
 Route::put('/forum/{id}', [ForumController::class, 'update'])->name('forum.update');
+
+// Debug route to check current user
+Route::get('/debug-user', function () {
+    $user = Auth::user();
+    if ($user) {
+        return response()->json([
+            'authenticated' => true,
+            'user_id' => $user->userID,
+            'email' => $user->email,
+            'name' => $user->name
+        ]);
+    }
+    return response()->json(['authenticated' => false]);
+});
 
 // Statistics routes
 Route::get('/forum/{id}/stats', [ForumController::class, 'getPostStats'])->name('forum.stats');
