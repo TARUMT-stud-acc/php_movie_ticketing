@@ -177,11 +177,27 @@ class ForumController extends Controller
         // Apply sorting
         $posts = $postsQuery->sortBy($sort)->paginate(10);
 
+        // Transform posts data for the view
+        $posts->getCollection()->transform(function ($post) {
+            return [
+                'id' => $post->id,
+                'title' => $post->title,
+                'content' => $post->content,
+                'formatted_date' => $post->created_at->diffForHumans(),
+                'like_count' => $post->like_count,
+                'comment_count' => $post->comment_count,
+                'hashtags' => $post->hashtags->pluck('hashtag')->toArray(),
+                'images' => $post->images,
+                'created_at' => $post->created_at,
+                'updated_at' => $post->updated_at,
+            ];
+        });
+
         // Calculate user statistics
         $stats = [
             'total_posts' => Post::where('userID', $user->userID)->count(),
-            'total_likes_received' => Post::where('userID', $user->userID)->sum('noOfLikes'),
-            'total_comments_received' => Post::where('userID', $user->userID)->sum('noOfComments'),
+            'total_likes' => Post::where('userID', $user->userID)->sum('noOfLikes'),
+            'total_comments' => Post::where('userID', $user->userID)->sum('noOfComments'),
             'total_likes_given' => PostLike::where('userID', $user->userID)->count(),
             'total_comments_made' => Comment::where('userID', $user->userID)->where('is_deleted', false)->count(),
         ];
@@ -297,9 +313,13 @@ class ForumController extends Controller
      */
     public function deletePost(Request $request, $id)
     {
-        $user = Auth::user();
-        if (!$user) {
+        if (!Session::has('user_id')) {
             return redirect()->back()->with('error', 'Please log in to delete posts.');
+        }
+
+        $user = \App\Models\User::where('userID', Session::get('user_id'))->first();
+        if (!$user) {
+            return redirect()->back()->with('error', 'User not found.');
         }
 
         $post = Post::findOrFail($id);
@@ -319,9 +339,13 @@ class ForumController extends Controller
      */
     public function edit($id)
     {
-        $user = Auth::user();
-        if (!$user) {
+        if (!Session::has('user_id')) {
             return redirect()->route('login')->with('error', 'Please log in to edit posts.');
+        }
+
+        $user = \App\Models\User::where('userID', Session::get('user_id'))->first();
+        if (!$user) {
+            return redirect()->route('login')->with('error', 'User not found.');
         }
 
         $post = Post::findOrFail($id);
@@ -339,9 +363,13 @@ class ForumController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $user = Auth::user();
-        if (!$user) {
+        if (!Session::has('user_id')) {
             return redirect()->route('login')->with('error', 'Please log in to edit posts.');
+        }
+
+        $user = \App\Models\User::where('userID', Session::get('user_id'))->first();
+        if (!$user) {
+            return redirect()->route('login')->with('error', 'User not found.');
         }
 
         $post = Post::findOrFail($id);

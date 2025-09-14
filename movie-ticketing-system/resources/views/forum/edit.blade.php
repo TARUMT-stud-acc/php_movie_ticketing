@@ -213,7 +213,7 @@
     @endif
 
     <div class="edit-post-form">
-        <form method="POST" action="{{ route('forum.edit', $post->id) }}" enctype="multipart/form-data">
+        <form method="POST" action="{{ route('forum.update', $post->id) }}" enctype="multipart/form-data">
             @csrf
             @method('PUT')
             

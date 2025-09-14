@@ -96,33 +96,12 @@
                             </div>
                         @endif
 
-                        @if(!empty($post['hashtags']))
+                        @if(!empty($post['hashtags']) && count($post['hashtags']) > 0)
                             <div class="post-hashtags">
-                                @if(is_array($post['hashtags']))
-                                    @foreach($post['hashtags'] as $hashtag)
-                                        <span class="hashtag">#{{ trim($hashtag) }}</span>
-                                    @endforeach
-                                @elseif(is_string($post['hashtags']))
-                                    @foreach(explode(',', $post['hashtags']) as $hashtag)
-                                        @if(trim($hashtag))
-                                            <span class="hashtag">#{{ trim($hashtag) }}</span>
-                                        @endif
-                                    @endforeach
-                                @endif
+                                @foreach($post['hashtags'] as $hashtag)
+                                    <span class="hashtag">#{{ $hashtag }}</span>
+                                @endforeach
                             </div>
-                        @else
-                            <!-- Debug: Show what hashtag data we have -->
-                            @if(isset($post['hashtags']))
-                                <div class="post-hashtags">
-                                    <span class="hashtag">#debug: {{ json_encode($post['hashtags']) }}</span>
-                                </div>
-                            @else
-                                <div class="post-hashtags">
-                                    <span class="hashtag">#sample</span>
-                                    <span class="hashtag">#movie</span>
-                                    <span class="hashtag">#discussion</span>
-                                </div>
-                            @endif
                         @endif
                     </div>
                     <div class="post-stats">
