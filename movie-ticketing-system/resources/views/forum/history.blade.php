@@ -212,9 +212,17 @@ let currentImageGallery = [];
 
 // Comments functionality
 function toggleComments(postId) {
+    console.log('toggleComments called for post ID:', postId);
+    
     const commentsSection = document.getElementById(`comments-${postId}`);
     const loadingDiv = document.getElementById(`comments-loading-${postId}`);
     const commentsContainer = document.getElementById(`comments-container-${postId}`);
+    
+    console.log('Elements found:', {
+        commentsSection: !!commentsSection,
+        loadingDiv: !!loadingDiv,
+        commentsContainer: !!commentsContainer
+    });
     
     if (commentsSection.style.display === 'none' || commentsSection.style.display === '') {
         // Show comments section
@@ -231,13 +239,23 @@ function toggleComments(postId) {
 }
 
 function loadComments(postId) {
+    console.log('loadComments called for post ID:', postId);
+    
     const loadingDiv = document.getElementById(`comments-loading-${postId}`);
     const commentsContainer = document.getElementById(`comments-container-${postId}`);
     
+    const url = `{{ url('/forum/post') }}/${postId}/comments`;
+    console.log('Fetching comments from URL:', url);
+    
     // Make AJAX request to load comments
-    fetch(`/forum/post/${postId}/comments`)
-        .then(response => response.json())
+    fetch(url)
+        .then(response => {
+            console.log('Response status:', response.status);
+            return response.json();
+        })
         .then(data => {
+            console.log('Comments data received:', data);
+            
             loadingDiv.style.display = 'none';
             commentsContainer.style.display = 'block';
             
@@ -259,8 +277,10 @@ function loadComments(postId) {
                 
                 commentsHtml += '</div>';
                 commentsContainer.innerHTML = commentsHtml;
+                console.log('Comments HTML generated and inserted');
             } else {
                 commentsContainer.innerHTML = '<div class="no-comments">No comments yet.</div>';
+                console.log('No comments found, showing "No comments yet" message');
             }
         })
         .catch(error => {

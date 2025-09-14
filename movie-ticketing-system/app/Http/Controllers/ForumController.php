@@ -959,40 +959,85 @@ class ForumController extends Controller
     public function getComments($id)
     {
         try {
-            $post = Post::findOrFail($id);
+            Log::info('Getting comments for post', ['post_id' => $id]);
             
-            // Get comments with user information
-            $comments = Comment::where('postID', $id)
+            $post = Post::findOrFail($id);
+            Log::info('Post found', ['post_id' => $id]);
+            
+            // First, let's try a simple query without joins to isolate the issue
+            $rawComments = Comment::where('postID', $id)
                 ->where('is_deleted', false)
-                ->join('users', 'comments.userID', '=', 'users.userID')
-                ->select('comments.*', 'users.username')
-                ->orderBy('comments.created_at', 'asc')
-                ->get()
-                ->map(function ($comment) {
-                    return [
+                ->orderBy('created_at', 'asc')
+                ->get();
+            
+            Log::info('Raw comments found', ['count' => $rawComments->count()]);
+            
+            if ($rawComments->isEmpty()) {
+                return response()->json([
+                    'success' => true,
+                    'comments' => [],
+                    'count' => 0
+                ]);
+            }
+            
+            // Now try to get user information for each comment
+            $comments = [];
+            foreach ($rawComments as $comment) {
+                try {
+                    $user = \App\Models\User::find($comment->userID);
+                    $username = 'Anonymous';
+                    
+                    if ($user) {
+                        $username = $user->name ?? trim(($user->firstName ?? '') . ' ' . ($user->lastName ?? ''));
+                        if (empty($username)) {
+                            $username = 'User #' . $user->userID;
+                        }
+                    }
+                    
+                    $comments[] = [
                         'id' => $comment->id,
-                        'comment' => htmlspecialchars($comment->content, ENT_QUOTES, 'UTF-8'),
-                        'username' => htmlspecialchars($comment->username ?? 'Anonymous', ENT_QUOTES, 'UTF-8'),
-                        'created_at' => $comment->created_at,
-                        'formatted_date' => $comment->created_at->diffForHumans(),
+                        'comment' => htmlspecialchars($comment->content ?? '', ENT_QUOTES, 'UTF-8'),
+                        'username' => htmlspecialchars($username, ENT_QUOTES, 'UTF-8'),
+                        'created_at' => $comment->created_at ? $comment->created_at->toISOString() : null,
+                        'formatted_date' => $comment->created_at ? $comment->created_at->diffForHumans() : 'Unknown time',
                     ];
-                });
+                } catch (\Exception $commentError) {
+                    Log::error('Error processing individual comment', [
+                        'comment_id' => $comment->id,
+                        'error' => $commentError->getMessage()
+                    ]);
+                    
+                    // Include the comment anyway with default values
+                    $comments[] = [
+                        'id' => $comment->id,
+                        'comment' => htmlspecialchars($comment->content ?? '', ENT_QUOTES, 'UTF-8'),
+                        'username' => 'Unknown User',
+                        'created_at' => null,
+                        'formatted_date' => 'Unknown time',
+                    ];
+                }
+            }
 
+            Log::info('Comments processed successfully', ['final_count' => count($comments)]);
+            
             return response()->json([
                 'success' => true,
                 'comments' => $comments,
-                'count' => $comments->count()
+                'count' => count($comments)
             ]);
 
         } catch (\Exception $e) {
             Log::error('Failed to load comments', [
                 'post_id' => $id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
+                'line' => $e->getLine(),
+                'file' => $e->getFile(),
+                'trace' => $e->getTraceAsString()
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to load comments',
+                'message' => 'Failed to load comments: ' . $e->getMessage(),
                 'comments' => []
             ], 500);
         }
