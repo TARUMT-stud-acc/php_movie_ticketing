@@ -27,8 +27,10 @@ class ForumController extends Controller
         $sort = $request->get('sort', 'recent');
 
         // Get posts directly from database instead of API call
-        $postsQuery = Post::with(['author', 'hashtags', 'likes', 'comments.user'])
-                         ->withCount(['likes', 'comments']);
+        $postsQuery = Post::with(['author', 'hashtags'])
+                         ->select('posts.*')
+                         ->selectRaw('(SELECT COUNT(*) FROM post_likes WHERE post_likes.postID = posts.id) as likes_count')
+                         ->selectRaw('(SELECT COUNT(*) FROM comments WHERE comments.postID = posts.id AND parent_comment_id IS NULL) as comments_count');
 
         // Apply search filter
         if (!empty($search)) {

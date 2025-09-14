@@ -24,7 +24,14 @@ class Hashtag extends Model
      */
     public function posts(): BelongsToMany
     {
-        return $this->belongsToMany(Post::class, 'post_hashtags', 'hashtagID', 'postID');
+        return $this->belongsToMany(
+            Post::class,        // Related model
+            'post_hashtags',    // Pivot table
+            'hashtagID',        // Foreign key in pivot table for this model (hashtags)
+            'postID',          // Foreign key in pivot table for related model (posts)
+            'id',              // Primary key of this model (hashtags.id)
+            'id'               // Primary key of related model (posts.id)
+        );
     }
 
     /**

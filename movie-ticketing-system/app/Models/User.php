@@ -35,7 +35,7 @@ class User extends Authenticatable
 
     public function postLikes()
     {
-        return $this->hasMany(PostLike::class, 'userID');
+        return $this->hasMany(PostLike::class, 'userID', 'userID');
     }
 
     public function commentLikes()
@@ -114,7 +114,7 @@ class User extends Authenticatable
      */
     public function comments()
     {
-        return $this->hasMany(Comment::class, 'user_id');
+        return $this->hasMany(Comment::class, 'userID', 'userID');
     }
 
     /**
@@ -122,6 +122,6 @@ class User extends Authenticatable
      */
     public function likes()
     {
-        return $this->hasMany(PostLike::class, 'user_id');
+        return $this->hasMany(PostLike::class, 'userID', 'userID');
     }
 }

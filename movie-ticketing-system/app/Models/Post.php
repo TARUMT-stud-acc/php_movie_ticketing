@@ -45,7 +45,7 @@ class Post extends Model
      */
     public function comments(): HasMany
     {
-        return $this->hasMany(Comment::class, 'postID')->whereNull('parent_comment_id');
+        return $this->hasMany(Comment::class, 'postID', 'id')->whereNull('parent_comment_id');
     }
 
     /**
@@ -53,7 +53,7 @@ class Post extends Model
      */
     public function allComments(): HasMany
     {
-        return $this->hasMany(Comment::class, 'postID');
+        return $this->hasMany(Comment::class, 'postID', 'id');
     }
 
     /**
@@ -69,7 +69,14 @@ class Post extends Model
      */
     public function hashtags(): BelongsToMany
     {
-        return $this->belongsToMany(Hashtag::class, 'post_hashtags', 'postID', 'hashtagID');
+        return $this->belongsToMany(
+            Hashtag::class,      // Related model
+            'post_hashtags',     // Pivot table
+            'postID',           // Foreign key in pivot table for this model (posts)
+            'hashtagID',        // Foreign key in pivot table for related model (hashtags)
+            'id',               // Primary key of this model (posts.id)
+            'id'                // Primary key of related model (hashtags.id)
+        );
     }
 
     /**
@@ -77,7 +84,7 @@ class Post extends Model
      */
     public function likes(): HasMany
     {
-        return $this->hasMany(PostLike::class, 'postID');
+        return $this->hasMany(PostLike::class, 'postID', 'id');
     }
 
     /**
