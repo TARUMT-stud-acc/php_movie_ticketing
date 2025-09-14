@@ -189,6 +189,20 @@ Route::post('/test-upload', function (Illuminate\Http\Request $request) {
     return redirect()->back()->with('error', 'No file selected');
 });
 
+// Image serving route for resources/image/forum uploads
+Route::get('/image/forum/{filename}', function ($filename) {
+    $path = resource_path('image/forum/' . $filename);
+    
+    if (!file_exists($path)) {
+        abort(404);
+    }
+    
+    $file = file_get_contents($path);
+    $mimeType = mime_content_type($path);
+    
+    return response($file, 200)->header('Content-Type', $mimeType);
+})->where('filename', '.*');
+
 // Debug route to check current user
 Route::get('/debug-user', function () {
     $user = Auth::user();

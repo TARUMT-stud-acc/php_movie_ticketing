@@ -292,18 +292,31 @@ class ForumController extends Controller
             // Generate secure filename
             $filename = 'post_' . $post->id . '_' . time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
             
+            // Define custom upload path in resources/image/forum
+            $uploadPath = resource_path('image/forum');
+            $relativePath = 'resources/image/forum/' . $filename;
+            
             Log::info('Attempting to store image', [
                 'filename' => $filename,
-                'storage_path' => 'forum/posts/' . $userId
+                'upload_path' => $uploadPath,
+                'relative_path' => $relativePath
             ]);
             
             try {
-                $path = $image->storeAs('forum/posts/' . $userId, $filename, 'public');
-                $imagePaths[] = $path;
+                // Ensure directory exists
+                if (!file_exists($uploadPath)) {
+                    mkdir($uploadPath, 0755, true);
+                }
+                
+                // Move uploaded file to resources/image/forum directory
+                $fullPath = $uploadPath . DIRECTORY_SEPARATOR . $filename;
+                $image->move($uploadPath, $filename);
+                $imagePaths[] = $relativePath;
                 
                 Log::info('Image stored successfully', [
-                    'path' => $path,
-                    'full_path' => storage_path('app/public/' . $path)
+                    'filename' => $filename,
+                    'full_path' => $fullPath,
+                    'relative_path' => $relativePath
                 ]);
             } catch (\Exception $e) {
                 Log::error('Failed to store image', [

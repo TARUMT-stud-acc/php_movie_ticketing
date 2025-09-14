@@ -206,10 +206,38 @@
     }
 
     .post-image {
-        max-width: 100%;
-        height: auto;
+        max-width: 150px;
+        height: 100px;
+        object-fit: cover;
         border-radius: var(--border-radius);
-        margin: 0.5rem 0;
+        margin: 0.25rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: inline-block;
+        border: 2px solid transparent;
+    }
+
+    .post-image:hover {
+        border-color: var(--primary-accent);
+        transform: scale(1.05);
+        box-shadow: 0 4px 15px rgba(255, 255, 255, 0.2);
+    }
+
+    .post-images-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 1rem 0;
+    }
+
+    .post-images-container.single-image .post-image {
+        max-width: 300px;
+        height: 200px;
+    }
+
+    .post-images-container.multiple-images .post-image {
+        max-width: 120px;
+        height: 80px;
     }
 
     .post-hashtags {
@@ -371,6 +399,153 @@
             flex-wrap: wrap;
         }
     }
+
+    /* Image Modal Styles */
+    .image-modal {
+        display: none;
+        position: fixed;
+        z-index: 9999;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.9);
+        backdrop-filter: blur(5px);
+    }
+
+    .image-modal.active {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .modal-content {
+        position: relative;
+        max-width: 90%;
+        max-height: 90%;
+        margin: auto;
+    }
+
+    .modal-image {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        border-radius: 8px;
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+    }
+
+    .modal-close {
+        position: absolute;
+        top: -40px;
+        right: 0;
+        color: white;
+        font-size: 35px;
+        font-weight: bold;
+        cursor: pointer;
+        background: rgba(0, 0, 0, 0.5);
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        transition: all 0.3s ease;
+    }
+
+    .modal-close:hover {
+        background: var(--primary-accent);
+        transform: scale(1.1);
+    }
+
+    .modal-nav {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        background: rgba(0, 0, 0, 0.7);
+        color: white;
+        border: none;
+        font-size: 24px;
+        padding: 15px 20px;
+        cursor: pointer;
+        border-radius: 50%;
+        transition: all 0.3s ease;
+        user-select: none;
+    }
+
+    .modal-nav:hover {
+        background: var(--primary-accent);
+        transform: translateY(-50%) scale(1.1);
+    }
+
+    .modal-prev {
+        left: 20px;
+    }
+
+    .modal-next {
+        right: 20px;
+    }
+
+    .modal-counter {
+        position: absolute;
+        bottom: -40px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: white;
+        background: rgba(0, 0, 0, 0.7);
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-size: 14px;
+    }
+
+    .more-images-indicator {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.7);
+        color: white;
+        border-radius: var(--border-radius);
+        font-size: 12px;
+        font-weight: bold;
+        min-width: 120px;
+        height: 80px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+
+    .more-images-indicator:hover {
+        background: var(--primary-accent);
+        transform: scale(1.05);
+    }
+
+    @media (max-width: 768px) {
+        .modal-content {
+            max-width: 95%;
+            max-height: 85%;
+        }
+        
+        .modal-close {
+            top: -35px;
+            font-size: 28px;
+            width: 35px;
+            height: 35px;
+        }
+        
+        .modal-nav {
+            font-size: 20px;
+            padding: 12px 16px;
+        }
+        
+        .post-images-container.multiple-images .post-image {
+            max-width: 100px;
+            height: 70px;
+        }
+    }
 </style>
 @endpush
 
@@ -450,9 +625,21 @@
                             <div class="post-text">{{ $post->content }}</div>
                             
                             @if($post->images && count($post->images) > 0)
-                                @foreach($post->images as $image)
-                                    <img src="{{ $image }}" alt="Post image" class="post-image">
-                                @endforeach
+                                <div class="post-images-container {{ count($post->images) === 1 ? 'single-image' : 'multiple-images' }}">
+                                    @foreach($post->images as $index => $image)
+                                        <img src="{{ $image }}" 
+                                             alt="Post image {{ $index + 1 }}" 
+                                             class="post-image"
+                                             data-post-id="{{ $post->id }}"
+                                             data-image-index="{{ $index }}"
+                                             onclick="openImageModal({{ $post->id }}, {{ $index }})">
+                                    @endforeach
+                                    @if(count($post->images) > 4)
+                                        <div class="more-images-indicator">
+                                            +{{ count($post->images) - 4 }} more
+                                        </div>
+                                    @endif
+                                </div>
                             @endif
 
                             <div class="post-hashtags">
@@ -557,10 +744,133 @@
         </div>
     </div>
 </div>
+
+<!-- Image Modal -->
+<div id="imageModal" class="image-modal">
+    <div class="modal-content">
+        <span class="modal-close" onclick="closeImageModal()">&times;</span>
+        <img id="modalImage" class="modal-image" src="" alt="Enlarged image">
+        <button class="modal-nav modal-prev" onclick="prevImage()">&larr;</button>
+        <button class="modal-nav modal-next" onclick="nextImage()">&rarr;</button>
+        <div class="modal-counter">
+            <span id="currentImageIndex">1</span> / <span id="totalImages">1</span>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
 <script>
+// Image Modal Functionality
+let currentPostImages = [];
+let currentImageIndex = 0;
+
+// Collect all images for each post
+const postImages = {};
+document.querySelectorAll('.post-image').forEach(img => {
+    const postId = img.dataset.postId;
+    const imageIndex = parseInt(img.dataset.imageIndex);
+    
+    if (!postImages[postId]) {
+        postImages[postId] = [];
+    }
+    
+    postImages[postId][imageIndex] = {
+        src: img.src,
+        alt: img.alt
+    };
+});
+
+function openImageModal(postId, imageIndex) {
+    const modal = document.getElementById('imageModal');
+    const modalImage = document.getElementById('modalImage');
+    const currentIndexSpan = document.getElementById('currentImageIndex');
+    const totalImagesSpan = document.getElementById('totalImages');
+    
+    currentPostImages = postImages[postId] || [];
+    currentImageIndex = imageIndex;
+    
+    if (currentPostImages.length > 0) {
+        modalImage.src = currentPostImages[currentImageIndex].src;
+        modalImage.alt = currentPostImages[currentImageIndex].alt;
+        
+        currentIndexSpan.textContent = currentImageIndex + 1;
+        totalImagesSpan.textContent = currentPostImages.length;
+        
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        
+        // Hide navigation buttons if only one image
+        const prevBtn = document.querySelector('.modal-prev');
+        const nextBtn = document.querySelector('.modal-next');
+        const counter = document.querySelector('.modal-counter');
+        
+        if (currentPostImages.length === 1) {
+            prevBtn.style.display = 'none';
+            nextBtn.style.display = 'none';
+            counter.style.display = 'none';
+        } else {
+            prevBtn.style.display = 'block';
+            nextBtn.style.display = 'block';
+            counter.style.display = 'block';
+        }
+    }
+}
+
+function closeImageModal() {
+    const modal = document.getElementById('imageModal');
+    modal.classList.remove('active');
+    document.body.style.overflow = 'auto';
+}
+
+function nextImage() {
+    if (currentPostImages.length > 1) {
+        currentImageIndex = (currentImageIndex + 1) % currentPostImages.length;
+        updateModalImage();
+    }
+}
+
+function prevImage() {
+    if (currentPostImages.length > 1) {
+        currentImageIndex = (currentImageIndex - 1 + currentPostImages.length) % currentPostImages.length;
+        updateModalImage();
+    }
+}
+
+function updateModalImage() {
+    const modalImage = document.getElementById('modalImage');
+    const currentIndexSpan = document.getElementById('currentImageIndex');
+    
+    modalImage.src = currentPostImages[currentImageIndex].src;
+    modalImage.alt = currentPostImages[currentImageIndex].alt;
+    currentIndexSpan.textContent = currentImageIndex + 1;
+}
+
+// Close modal when clicking outside the image
+document.getElementById('imageModal').addEventListener('click', function(e) {
+    if (e.target === this) {
+        closeImageModal();
+    }
+});
+
+// Keyboard navigation
+document.addEventListener('keydown', function(e) {
+    const modal = document.getElementById('imageModal');
+    if (modal.classList.contains('active')) {
+        switch(e.key) {
+            case 'Escape':
+                closeImageModal();
+                break;
+            case 'ArrowRight':
+                nextImage();
+                break;
+            case 'ArrowLeft':
+                prevImage();
+                break;
+        }
+    }
+});
+
 // Simple JavaScript for comment toggling only
 function toggleComments(postId) {
     const commentsSection = document.getElementById('comments-' + postId);

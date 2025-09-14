@@ -100,10 +100,20 @@
                         <p>{{ $post['content'] }}</p>
                         
                         @if(!empty($post['images']))
-                            <div class="post-image-gallery">
-                                @foreach($post['images'] as $image)
-                                    <img src="{{ $image }}" alt="Post image" class="post-image-display">
+                            <div class="post-images-container {{ count($post['images']) === 1 ? 'single-image' : 'multiple-images' }}">
+                                @foreach($post['images'] as $index => $image)
+                                    <img src="{{ $image }}" 
+                                         alt="Post image {{ $index + 1 }}" 
+                                         class="post-image"
+                                         data-post-id="{{ $post['id'] }}"
+                                         data-image-index="{{ $index }}"
+                                         onclick="openImageModal({{ $post['id'] }}, {{ $index }})">
                                 @endforeach
+                                @if(count($post['images']) > 4)
+                                    <div class="more-images-indicator">
+                                        +{{ count($post['images']) - 4 }} more
+                                    </div>
+                                @endif
                             </div>
                         @endif
 
@@ -173,10 +183,140 @@
         {{ session('error') }}
     </div>
 @endif
+
+<!-- Image Modal -->
+<div id="imageModal" class="image-modal">
+    <div class="modal-content">
+        <span class="modal-close" onclick="closeImageModal()">&times;</span>
+        <img id="modalImage" class="modal-image" src="" alt="Enlarged image">
+        <button class="modal-nav modal-prev" onclick="prevImage()">&larr;</button>
+        <button class="modal-nav modal-next" onclick="nextImage()">&rarr;</button>
+        <div class="modal-counter">
+            <span id="currentImageIndex">1</span> / <span id="totalImages">1</span>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
 <script>
+// Image Modal Functionality
+let currentImageIndex = 0;
+let currentImageGallery = [];
+
+function openImageModal(imageSrc, imageGallery = []) {
+    const modal = document.getElementById('imageModal');
+    const modalImage = document.getElementById('modalImage');
+    const currentIndexSpan = document.getElementById('currentImageIndex');
+    const totalImagesSpan = document.getElementById('totalImages');
+    const prevBtn = document.querySelector('.modal-prev');
+    const nextBtn = document.querySelector('.modal-next');
+    
+    if (imageGallery.length > 0) {
+        currentImageGallery = imageGallery;
+        currentImageIndex = imageGallery.findIndex(img => img === imageSrc);
+        if (currentImageIndex === -1) currentImageIndex = 0;
+        
+        modalImage.src = currentImageGallery[currentImageIndex];
+        currentIndexSpan.textContent = currentImageIndex + 1;
+        totalImagesSpan.textContent = currentImageGallery.length;
+        
+        prevBtn.disabled = currentImageIndex === 0;
+        nextBtn.disabled = currentImageIndex === currentImageGallery.length - 1;
+        
+        if (currentImageGallery.length <= 1) {
+            prevBtn.style.display = 'none';
+            nextBtn.style.display = 'none';
+            document.querySelector('.modal-counter').style.display = 'none';
+        } else {
+            prevBtn.style.display = 'flex';
+            nextBtn.style.display = 'flex';
+            document.querySelector('.modal-counter').style.display = 'block';
+        }
+    } else {
+        modalImage.src = imageSrc;
+        currentIndexSpan.textContent = '1';
+        totalImagesSpan.textContent = '1';
+        prevBtn.style.display = 'none';
+        nextBtn.style.display = 'none';
+        document.querySelector('.modal-counter').style.display = 'none';
+    }
+    
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+
+function closeImageModal() {
+    const modal = document.getElementById('imageModal');
+    modal.style.display = 'none';
+    document.body.style.overflow = 'auto';
+    currentImageGallery = [];
+    currentImageIndex = 0;
+}
+
+function prevImage() {
+    if (currentImageIndex > 0) {
+        currentImageIndex--;
+        updateModalImage();
+    }
+}
+
+function nextImage() {
+    if (currentImageIndex < currentImageGallery.length - 1) {
+        currentImageIndex++;
+        updateModalImage();
+    }
+}
+
+function updateModalImage() {
+    const modalImage = document.getElementById('modalImage');
+    const currentIndexSpan = document.getElementById('currentImageIndex');
+    const prevBtn = document.querySelector('.modal-prev');
+    const nextBtn = document.querySelector('.modal-next');
+    
+    modalImage.src = currentImageGallery[currentImageIndex];
+    currentIndexSpan.textContent = currentImageIndex + 1;
+    
+    prevBtn.disabled = currentImageIndex === 0;
+    nextBtn.disabled = currentImageIndex === currentImageGallery.length - 1;
+}
+
+// Initialize image modal functionality
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle thumbnail clicks
+    document.querySelectorAll('.image-thumbnail').forEach((thumbnail, index) => {
+        thumbnail.addEventListener('click', function() {
+            // Get all images in this post's gallery
+            const postCard = this.closest('.post-card');
+            const allThumbnails = postCard.querySelectorAll('.image-thumbnail');
+            const imageGallery = Array.from(allThumbnails).map(thumb => thumb.src.replace('thumbnail_', ''));
+            
+            openImageModal(this.src.replace('thumbnail_', ''), imageGallery);
+        });
+    });
+    
+    // Handle keyboard navigation
+    document.addEventListener('keydown', function(e) {
+        const modal = document.getElementById('imageModal');
+        if (modal && modal.style.display === 'flex') {
+            if (e.key === 'Escape') {
+                closeImageModal();
+            } else if (e.key === 'ArrowLeft') {
+                prevImage();
+            } else if (e.key === 'ArrowRight') {
+                nextImage();
+            }
+        }
+    });
+    
+    // Close modal when clicking outside image
+    document.getElementById('imageModal')?.addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeImageModal();
+        }
+    });
+});
+
 // Security: Enhanced delete confirmation with rate limiting
 let lastDeleteAttempt = 0;
 const DELETE_COOLDOWN = 2000; // 2 seconds between delete attempts

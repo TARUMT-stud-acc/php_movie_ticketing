@@ -105,7 +105,7 @@ class Post extends Model
     }
 
     /**
-     * Get the post images as an array.
+     * Get the post images as an array with proper URLs.
      */
     public function getImagesAttribute()
     {
@@ -132,7 +132,23 @@ class Post extends Model
             $images = [$this->image_path];
         }
 
-        return array_values($images);
+        // Convert file paths to URLs
+        $imageUrls = [];
+        foreach ($images as $imagePath) {
+            if (strpos($imagePath, 'resources/image/forum/') === 0) {
+                // New format: resources/image/forum/filename.ext
+                $filename = basename($imagePath);
+                $imageUrls[] = url('/image/forum/' . $filename);
+            } elseif (strpos($imagePath, 'storage/') === 0 || strpos($imagePath, 'forum/') === 0) {
+                // Legacy format: storage path or relative path
+                $imageUrls[] = asset('storage/' . ltrim($imagePath, 'storage/'));
+            } else {
+                // Fallback: assume it's already a complete URL or path
+                $imageUrls[] = $imagePath;
+            }
+        }
+
+        return array_values($imageUrls);
     }
 
     /**
