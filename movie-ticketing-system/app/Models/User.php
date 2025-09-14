@@ -35,7 +35,7 @@ class User extends Authenticatable
 
     public function postLikes()
     {
-        return $this->hasMany(PostLike::class, 'userID', 'userID');
+        return $this->hasMany(PostLike::class, 'userID');
     }
 
     public function commentLikes()
@@ -86,6 +86,19 @@ class User extends Authenticatable
     {
         $this->attributes['phone'] = $value;
         $this->attributes['phoneNo'] = $value; // For compatibility
+    }
+    
+    public function getInitialsAttribute()
+    {
+        $name = $this->name ?? '';
+        $parts = explode(' ', trim($name));
+        $initials = '';
+        
+        foreach (array_slice($parts, 0, 2) as $part) {
+            $initials .= strtoupper(substr($part, 0, 1));
+        }
+        
+        return $initials ?: 'U';
     }
 
         /**

@@ -281,15 +281,23 @@ class ForumController extends Controller
      */
     private function transformComment($comment)
     {
+        // Handle case where comment user might be null (deleted user)
+        $author = $comment->user ? [
+            'id' => $comment->user->id,
+            'name' => $comment->user->name,
+            'username' => $comment->user->username,
+            'initials' => $comment->user->initials
+        ] : [
+            'id' => null,
+            'name' => 'Deleted User',
+            'username' => 'deleted_user',
+            'initials' => 'DU'
+        ];
+
         return [
             'id' => $comment->id,
             'content' => $comment->content,
-            'author' => [
-                'id' => $comment->user->id,
-                'name' => $comment->user->name,
-                'username' => $comment->user->username,
-                'initials' => $comment->user->initials
-            ],
+            'author' => $author,
             'created_at' => $comment->created_at,
             'formatted_date' => $this->formatDate($comment->created_at),
             'can_delete' => $comment->user_id === Auth::id()

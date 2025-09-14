@@ -41,19 +41,11 @@ class Post extends Model
     ];
 
     /**
-     * Get the author that owns the post.
-     */
-    public function author(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'userID', 'userID');
-    }
-
-    /**
      * Get the comments for the post.
      */
     public function comments(): HasMany
     {
-        return $this->hasMany(Comment::class)->whereNull('parent_comment_id');
+        return $this->hasMany(Comment::class, 'postID')->whereNull('parent_comment_id');
     }
 
     /**
@@ -61,15 +53,15 @@ class Post extends Model
      */
     public function allComments(): HasMany
     {
-        return $this->hasMany(Comment::class);
+        return $this->hasMany(Comment::class, 'postID');
     }
 
     /**
-     * Get the likes for the post.
+     * Get the author of the post.
      */
-    public function likes(): HasMany
+    public function author(): BelongsTo
     {
-        return $this->hasMany(PostLike::class);
+        return $this->belongsTo(User::class, 'userID', 'userID');
     }
 
     /**
@@ -78,6 +70,14 @@ class Post extends Model
     public function hashtags(): BelongsToMany
     {
         return $this->belongsToMany(Hashtag::class, 'post_hashtags', 'postID', 'hashtagID');
+    }
+
+    /**
+     * Get the likes for the post.
+     */
+    public function likes(): HasMany
+    {
+        return $this->hasMany(PostLike::class, 'postID');
     }
 
     /**
@@ -91,12 +91,12 @@ class Post extends Model
 
         $separators = [',', '|', ';'];
         $images = [];
-        
+
         foreach ($separators as $separator) {
             if (strpos($this->image_path, $separator) !== false) {
                 $images = array_filter(
                     array_map('trim', explode($separator, $this->image_path)),
-                    function($path) {
+                    function ($path) {
                         return !empty($path) && $path !== 'null';
                     }
                 );
@@ -132,7 +132,7 @@ class Post extends Model
      */
     public function isLikedBy($userId)
     {
-        return $this->likes()->where('user_id', $userId)->exists();
+        return $this->likes()->where('userID', $userId)->exists();
     }
 
     /**
@@ -146,7 +146,7 @@ class Post extends Model
 
         return $query->where(function ($q) use ($searchTerm) {
             $q->where('title', 'like', "%{$searchTerm}%")
-              ->orWhere('content', 'like', "%{$searchTerm}%");
+                ->orWhere('content', 'like', "%{$searchTerm}%");
         });
     }
 

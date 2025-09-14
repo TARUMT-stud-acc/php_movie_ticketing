@@ -435,52 +435,52 @@
             <h3>Recent Discussions</h3>
             <div id="posts-container">
                 @forelse($posts as $post)
-                    <div class="post-item" data-post-id="{{ $post['id'] }}">
+                    <div class="post-item" data-post-id="{{ $post->id }}">
                         <div class="post-header">
                             <div class="post-author">
-                                <div class="author-avatar">{{ $post['author']['initials'] }}</div>
+                                <div class="author-avatar">{{ $post->author->initials ?? 'U' }}</div>
                                 <div class="author-info">
-                                    <h4>{{ $post['author']['name'] }}</h4>
-                                    <div class="post-date">{{ $post['formatted_date'] }}</div>
+                                    <h4>{{ $post->author->name ?? 'Unknown User' }}</h4>
+                                    <div class="post-date">{{ $post->created_at->diffForHumans() }}</div>
                                 </div>
                             </div>
                         </div>
                         <div class="post-content">
-                            <h4>{{ $post['title'] }}</h4>
-                            <div class="post-text">{{ $post['content'] }}</div>
+                            <h4>{{ $post->title }}</h4>
+                            <div class="post-text">{{ $post->content }}</div>
                             
-                            @if(!empty($post['images']))
-                                @foreach($post['images'] as $image)
+                            @if($post->images && count($post->images) > 0)
+                                @foreach($post->images as $image)
                                     <img src="{{ $image }}" alt="Post image" class="post-image">
                                 @endforeach
                             @endif
 
                             <div class="post-hashtags">
-                                @foreach($post['hashtags'] as $hashtag)
-                                    <a href="?hashtag={{ $hashtag }}" class="hashtag">#{{ $hashtag }}</a>
+                                @foreach($post->hashtags as $hashtag)
+                                    <a href="?hashtag={{ $hashtag->hashtag }}" class="hashtag">#{{ $hashtag->hashtag }}</a>
                                 @endforeach
                             </div>
                         </div>
                         <div class="post-stats">
                             <div class="stat-item">
-                                <form method="POST" action="{{ route('forum.like', $post['id']) }}" class="like-form">
+                                <form method="POST" action="{{ route('forum.like', $post->id) }}" class="like-form">
                                     @csrf
-                                    <button type="submit" class="like-btn {{ $post['is_liked'] ? 'liked' : '' }}">
+                                    <button type="submit" class="like-btn {{ $post->isLikedBy(auth()->id()) ? 'liked' : '' }}">
                                         <i class="fas fa-heart"></i>
-                                        <span class="like-count">{{ $post['like_count'] }}</span>
+                                        <span class="like-count">{{ $post->likes_count ?? 0 }}</span>
                                     </button>
                                 </form>
                             </div>
                             <div class="stat-item">
-                                <button class="comment-toggle-btn" data-post-id="{{ $post['id'] }}">
+                                <button class="comment-toggle-btn" data-post-id="{{ $post->id }}">
                                     <i class="fas fa-comment"></i>
-                                    <span class="comment-count">{{ $post['comment_count'] }}</span>
+                                    <span class="comment-count">{{ $post->comments_count ?? 0 }}</span>
                                 </button>
                             </div>
                             @auth
-                                @if($post['author']['id'] === auth()->id())
+                                @if($post->author && $post->author->userID === auth()->id())
                                     <div class="stat-item">
-                                        <form method="POST" action="{{ route('forum.delete', $post['id']) }}" 
+                                        <form method="POST" action="{{ route('forum.delete', $post->id) }}" 
                                               onsubmit="return confirm('Are you sure you want to delete this post?')" class="delete-form">
                                             @csrf
                                             @method('DELETE')
@@ -492,21 +492,23 @@
                                 @endif
                             @endauth
                         </div>
-                        <div class="comments-section" id="comments-{{ $post['id'] }}" style="display: none;">
-                            <div class="comments-list" id="comments-list-{{ $post['id'] }}">
-                                @if(isset($post['comments']))
-                                    @foreach($post['comments'] as $comment)
+                        <div class="comments-section" id="comments-{{ $post->id }}" style="display: none;">
+                            <div class="comments-list" id="comments-list-{{ $post->id }}">
+                                @if($post->comments->count() > 0)
+                                    @foreach($post->comments as $comment)
                                         <div class="comment-item">
                                             <div class="comment-header">
-                                                <span class="comment-author">{{ $comment['author']['name'] }}</span>
-                                                <span class="comment-date">{{ $comment['formatted_date'] }}</span>
+                                                <span class="comment-author">
+                                                    {{ $comment->user->name ?? 'Deleted User' }}
+                                                </span>
+                                                <span class="comment-date">{{ $comment->created_at->diffForHumans() }}</span>
                                             </div>
-                                            <div class="comment-text">{{ $comment['content'] }}</div>
+                                            <div class="comment-text">{{ $comment->content }}</div>
                                         </div>
                                     @endforeach
                                 @endif
                             </div>
-                            <form method="POST" action="{{ route('forum.comment', $post['id']) }}" class="comment-form">
+                            <form method="POST" action="{{ route('forum.comment', $post->id) }}" class="comment-form">
                                 @csrf
                                 <input type="text" name="content" class="comment-input" 
                                        placeholder="Write a comment..." required>
