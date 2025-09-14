@@ -70,6 +70,79 @@
         margin-top: 2rem;
     }
 
+    .file-upload-container {
+        position: relative;
+    }
+
+    .file-upload-btn {
+        padding: 0.75rem 1rem;
+        background: var(--primary-mint);
+        color: #000;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: var(--border-radius);
+        cursor: pointer;
+        font-family: 'Poppins', sans-serif;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        display: inline-block;
+    }
+
+    .file-upload-btn:hover {
+        background: #3bb5ad;
+        transform: translateY(-2px);
+    }
+
+    .file-upload-input {
+        position: absolute;
+        left: -9999px;
+        opacity: 0;
+    }
+
+    .selected-files {
+        margin-top: 0.5rem;
+        font-size: 0.9rem;
+        color: rgba(255, 255, 255, 0.8);
+    }
+
+    .file-preview {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+
+    .file-preview-item {
+        position: relative;
+        width: 100px;
+        height: 100px;
+        border-radius: var(--border-radius);
+        overflow: hidden;
+        border: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .file-preview-item img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .file-preview-item .remove-file {
+        position: absolute;
+        top: 0.25rem;
+        right: 0.25rem;
+        background: rgba(255, 0, 0, 0.8);
+        color: white;
+        border: none;
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        cursor: pointer;
+        font-size: 0.8rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
     .success-message {
         text-align: center;
         color: #4ecdc4;
@@ -88,6 +161,21 @@
         border-radius: var(--border-radius);
         border: 1px solid rgba(255, 107, 107, 0.3);
         margin-bottom: 1rem;
+    }
+
+    @media (max-width: 768px) {
+        .create-discussion-container {
+            margin: 1rem;
+            padding: 1.5rem;
+        }
+
+        .button-container {
+            flex-direction: column;
+        }
+
+        .file-preview {
+            justify-content: center;
+        }
     }
 </style>
 @endpush
@@ -150,6 +238,21 @@
                 @enderror
             </div>
 
+            <div class="form-group">
+                <label>Attach Images (Optional)</label>
+                <div class="file-upload-container">
+                    <input type="file" id="images" name="images[]" class="form-control" 
+                           accept="image/*" multiple onchange="previewImages(this)">
+                    <div class="selected-files" id="selected-files"></div>
+                </div>
+                <div class="file-preview" id="file-preview"></div>
+                @error('images.*')
+                    <div class="error-message" style="display: block; margin-top: 0.5rem;">
+                        {{ $message }}
+                    </div>
+                @enderror
+            </div>
+
             <div class="button-container">
                 <button type="submit" class="btn btn-primary">
                     <i class="fas fa-paper-plane"></i> Submit Post
@@ -165,6 +268,33 @@
 
 @push('scripts')
 <script>
+// Simple image preview functionality
+function previewImages(input) {
+    const preview = document.getElementById('file-preview');
+    const selectedFiles = document.getElementById('selected-files');
+    preview.innerHTML = '';
+    selectedFiles.textContent = '';
+
+    if (input.files && input.files.length > 0) {
+        selectedFiles.textContent = `${input.files.length} file(s) selected`;
+        
+        Array.from(input.files).forEach((file, index) => {
+            if (file.type.startsWith('image/')) {
+                const previewItem = document.createElement('div');
+                previewItem.className = 'file-preview-item';
+                
+                const img = document.createElement('img');
+                img.src = URL.createObjectURL(file);
+                img.alt = file.name;
+                
+                previewItem.appendChild(img);
+                preview.appendChild(previewItem);
+            }
+        });
+    }
+}
+
+// Auto-hide alerts after 5 seconds
 document.addEventListener('DOMContentLoaded', function() {
     // Auto-hide alerts after 5 seconds
     const alerts = document.querySelectorAll('.success-message, .error-message');
