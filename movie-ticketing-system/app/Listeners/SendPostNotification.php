@@ -50,14 +50,13 @@ class SendPostNotification implements ShouldQueue
      */
     private function getInterestedUsers($post)
     {
-        // For now, get all active users
+        // For now, get all users except the post author
         // In a real application, you might want to:
         // - Get users who follow the author
         // - Get users who have interacted with similar hashtags
         // - Get users who have liked similar posts
-        return User::where('is_active', true)
-                   ->where('userID', '!=', $post->userID)
-                   ->limit(50) // Limit to prevent spam
+        return User::where('userID', '!=', $post->userID)
+                   ->limit(10) // Limit to prevent spam - reduced for development
                    ->get();
     }
 }

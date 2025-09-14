@@ -11,6 +11,7 @@ use App\Models\PostLike;
 use App\Events\PostLiked;
 use App\Events\CommentAdded;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -100,13 +101,17 @@ class ForumController extends Controller
                 'userID' => $user->userID,
             ]);
             
-            \Log::info('Post created successfully', [
+            Log::info('Post created successfully', [
                 'post_id' => $post->id,
                 'title' => $post->title,
                 'user_id' => $user->userID
             ]);
+            
+            // Dispatch PostCreated event
+            event(new \App\Events\PostCreated($post));
+            
         } catch (\Exception $e) {
-            \Log::error('Error creating post: ' . $e->getMessage());
+            Log::error('Error creating post: ' . $e->getMessage());
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Failed to create post. Please try again.');
@@ -127,12 +132,12 @@ class ForumController extends Controller
         if (!empty($request->hashtags)) {
             try {
                 $this->processHashtags($post->id, $request->hashtags);
-                \Log::info('Hashtags processed successfully', [
+                Log::info('Hashtags processed successfully', [
                     'post_id' => $post->id,
                     'hashtags' => $request->hashtags
                 ]);
             } catch (\Exception $e) {
-                \Log::error('Error processing hashtags: ' . $e->getMessage());
+                Log::error('Error processing hashtags: ' . $e->getMessage());
                 // Don't fail the entire post creation for hashtag errors
             }
         }
