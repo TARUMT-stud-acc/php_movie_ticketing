@@ -152,6 +152,7 @@ Route::get('/forum/history', [ForumController::class, 'history'])->name('forum.h
 // Post interaction routes
 Route::post('/forum/{id}/like', [ForumController::class, 'toggleLike'])->name('forum.like');
 Route::post('/forum/{id}/comment', [ForumController::class, 'addComment'])->name('forum.comment');
+Route::get('/forum/post/{id}/comments', [ForumController::class, 'getComments'])->name('forum.comments');
 Route::delete('/forum/{id}', [ForumController::class, 'deletePost'])->name('forum.delete');
 Route::get('/forum/{id}/edit', [ForumController::class, 'edit'])->name('forum.edit');
 Route::put('/forum/{id}', [ForumController::class, 'update'])->name('forum.update');

@@ -952,4 +952,49 @@ class ForumController extends Controller
             ]
         ]);
     }
+
+    /**
+     * Get comments for a specific post (AJAX endpoint)
+     */
+    public function getComments($id)
+    {
+        try {
+            $post = Post::findOrFail($id);
+            
+            // Get comments with user information
+            $comments = Comment::where('postID', $id)
+                ->where('is_deleted', false)
+                ->join('users', 'comments.userID', '=', 'users.userID')
+                ->select('comments.*', 'users.username')
+                ->orderBy('comments.created_at', 'asc')
+                ->get()
+                ->map(function ($comment) {
+                    return [
+                        'id' => $comment->id,
+                        'comment' => htmlspecialchars($comment->content, ENT_QUOTES, 'UTF-8'),
+                        'username' => htmlspecialchars($comment->username ?? 'Anonymous', ENT_QUOTES, 'UTF-8'),
+                        'created_at' => $comment->created_at,
+                        'formatted_date' => $comment->created_at->diffForHumans(),
+                    ];
+                });
+
+            return response()->json([
+                'success' => true,
+                'comments' => $comments,
+                'count' => $comments->count()
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Failed to load comments', [
+                'post_id' => $id,
+                'error' => $e->getMessage()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to load comments',
+                'comments' => []
+            ], 500);
+        }
+    }
 }

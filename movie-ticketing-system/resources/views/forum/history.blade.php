@@ -132,8 +132,20 @@
                             <span>{{ $post['like_count'] }}</span>
                         </div>
                         <div class="stat-item">
-                            <i class="fas fa-comment"></i>
-                            <span>{{ $post['comment_count'] }}</span>
+                            <button type="button" class="comment-toggle" onclick="toggleComments({{ $post['id'] }})">
+                                <i class="fas fa-comment comment-icon"></i>
+                                <span class="comment-count">{{ $post['comment_count'] }}</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Comments Section (initially hidden) -->
+                    <div id="comments-{{ $post['id'] }}" class="comments-section" style="display: none;">
+                        <div class="comments-loading" id="comments-loading-{{ $post['id'] }}">
+                            <i class="fas fa-spinner fa-spin"></i> Loading comments...
+                        </div>
+                        <div class="comments-container" id="comments-container-{{ $post['id'] }}">
+                            <!-- Comments will be loaded here via AJAX -->
                         </div>
                     </div>
                 </div>
@@ -197,6 +209,73 @@
 // Image Modal Functionality
 let currentImageIndex = 0;
 let currentImageGallery = [];
+
+// Comments functionality
+function toggleComments(postId) {
+    const commentsSection = document.getElementById(`comments-${postId}`);
+    const loadingDiv = document.getElementById(`comments-loading-${postId}`);
+    const commentsContainer = document.getElementById(`comments-container-${postId}`);
+    
+    if (commentsSection.style.display === 'none' || commentsSection.style.display === '') {
+        // Show comments section
+        commentsSection.style.display = 'block';
+        loadingDiv.style.display = 'block';
+        commentsContainer.style.display = 'none';
+        
+        // Load comments via AJAX
+        loadComments(postId);
+    } else {
+        // Hide comments section
+        commentsSection.style.display = 'none';
+    }
+}
+
+function loadComments(postId) {
+    const loadingDiv = document.getElementById(`comments-loading-${postId}`);
+    const commentsContainer = document.getElementById(`comments-container-${postId}`);
+    
+    // Make AJAX request to load comments
+    fetch(`/forum/post/${postId}/comments`)
+        .then(response => response.json())
+        .then(data => {
+            loadingDiv.style.display = 'none';
+            commentsContainer.style.display = 'block';
+            
+            if (data.success && data.comments.length > 0) {
+                let commentsHtml = '<h4>Comments (' + data.comments.length + ')</h4>';
+                commentsHtml += '<div class="comments-list">';
+                
+                data.comments.forEach(comment => {
+                    commentsHtml += `
+                        <div class="comment-item">
+                            <div class="comment-header">
+                                <strong>${escapeHtml(comment.username || 'Anonymous')}</strong>
+                                <span class="comment-date">${comment.formatted_date}</span>
+                            </div>
+                            <div class="comment-text">${escapeHtml(comment.comment)}</div>
+                        </div>
+                    `;
+                });
+                
+                commentsHtml += '</div>';
+                commentsContainer.innerHTML = commentsHtml;
+            } else {
+                commentsContainer.innerHTML = '<div class="no-comments">No comments yet.</div>';
+            }
+        })
+        .catch(error => {
+            console.error('Error loading comments:', error);
+            loadingDiv.style.display = 'none';
+            commentsContainer.style.display = 'block';
+            commentsContainer.innerHTML = '<div class="comments-error">Failed to load comments. Please try again.</div>';
+        });
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
 
 function openImageModal(imageSrc, imageGallery = []) {
     const modal = document.getElementById('imageModal');
