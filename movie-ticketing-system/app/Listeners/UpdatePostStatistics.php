@@ -24,17 +24,50 @@ class UpdatePostStatistics implements ShouldQueue
     }
 
     /**
+     * Handle the event.
+     */
+    public function handle($event): void
+    {
+        switch (get_class($event)) {
+            case PostCreated::class:
+                $this->handlePostCreated($event);
+                break;
+            case PostDeleted::class:
+                $this->handlePostDeleted($event);
+                break;
+            case CommentAdded::class:
+                $this->handleCommentAdded($event);
+                break;
+            case PostLiked::class:
+                $this->handlePostLiked($event);
+                break;
+            default:
+                Log::warning('Unknown event type in UpdatePostStatistics', [
+                    'event_class' => get_class($event)
+                ]);
+        }
+    }
+
+    /**
+     * Handle the event (for queued listeners).
+     */
+    public function __invoke($event): void
+    {
+        $this->handle($event);
+    }
+
+    /**
      * Handle post created event.
      */
     public function handlePostCreated(PostCreated $event): void
     {
         $this->updateGlobalStatistics();
-        $this->updateUserStatistics($event->post->author_id);
+        $this->updateUserStatistics($event->post->userID);
         $this->updateHashtagStatistics($event->post);
         
         Log::info('Statistics updated for new post', [
             'post_id' => $event->post->id,
-            'author_id' => $event->post->author_id
+            'author_id' => $event->post->userID
         ]);
     }
 
@@ -57,12 +90,12 @@ class UpdatePostStatistics implements ShouldQueue
      */
     public function handleCommentAdded(CommentAdded $event): void
     {
-        $this->updatePostStatistics($event->comment->post_id);
-        $this->updateUserStatistics($event->comment->user_id);
+        $this->updatePostStatistics($event->comment->postID);
+        $this->updateUserStatistics($event->comment->userID);
         
         Log::info('Statistics updated for new comment', [
             'comment_id' => $event->comment->id,
-            'post_id' => $event->comment->post_id
+            'post_id' => $event->comment->postID
         ]);
     }
 
@@ -71,12 +104,12 @@ class UpdatePostStatistics implements ShouldQueue
      */
     public function handlePostLiked(PostLiked $event): void
     {
-        $this->updatePostStatistics($event->postLike->post_id);
-        $this->updateUserStatistics($event->postLike->user_id);
+        $this->updatePostStatistics($event->postLike->postID);
+        $this->updateUserStatistics($event->postLike->userID);
         
         Log::info('Statistics updated for post like', [
-            'post_id' => $event->postLike->post_id,
-            'user_id' => $event->postLike->user_id,
+            'post_id' => $event->postLike->postID,
+            'user_id' => $event->postLike->userID,
             'action' => $event->action
         ]);
     }
@@ -90,7 +123,7 @@ class UpdatePostStatistics implements ShouldQueue
             'total_posts' => \App\Models\Post::count(),
             'total_comments' => \App\Models\Comment::where('is_deleted', false)->count(),
             'total_likes' => \App\Models\PostLike::count(),
-            'total_users' => \App\Models\User::where('is_active', true)->count(),
+            'total_users' => \App\Models\User::count(),
             'updated_at' => now()
         ];
         
