@@ -24,6 +24,29 @@ class LogForumActivity implements ShouldQueue
     }
 
     /**
+     * Handle the event.
+     */
+    public function handle($event): void
+    {
+        $this->__invoke($event);
+    }
+
+    /**
+     * Handle the event - required for ShouldQueue listeners.
+     */
+    public function __invoke($event): void
+    {
+        match (get_class($event)) {
+            PostCreated::class => $this->handlePostCreated($event),
+            PostUpdated::class => $this->handlePostUpdated($event),
+            PostDeleted::class => $this->handlePostDeleted($event),
+            CommentAdded::class => $this->handleCommentAdded($event),
+            PostLiked::class => $this->handlePostLiked($event),
+            default => null,
+        };
+    }
+
+    /**
      * Handle post created event.
      */
     public function handlePostCreated(PostCreated $event): void
