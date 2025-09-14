@@ -102,10 +102,7 @@
                         @if(!empty($post['images']))
                             <div class="post-image-gallery">
                                 @foreach($post['images'] as $index => $image)
-                                    @php
-                                        $thumbnailUrl = str_contains($image, 'thumbnail_') ? $image : str_replace(basename($image), 'thumbnail_' . basename($image), $image);
-                                    @endphp
-                                    <img src="{{ $thumbnailUrl }}" 
+                                    <img src="{{ $image }}" 
                                          alt="Post image {{ $index + 1 }}" 
                                          class="image-thumbnail post-image-display"
                                          data-full-image="{{ $image }}"
@@ -286,9 +283,9 @@ document.addEventListener('DOMContentLoaded', function() {
             // Get all images in this post's gallery
             const postCard = this.closest('.post-card');
             const allThumbnails = postCard.querySelectorAll('.image-thumbnail');
-            const imageGallery = Array.from(allThumbnails).map(thumb => thumb.src.replace('thumbnail_', ''));
+            const imageGallery = Array.from(allThumbnails).map(thumb => thumb.getAttribute('data-full-image') || thumb.src);
             
-            openImageModal(this.src.replace('thumbnail_', ''), imageGallery);
+            openImageModal(this.getAttribute('data-full-image') || this.src, imageGallery);
         });
     });
     
