@@ -100,20 +100,17 @@
                         <p>{{ $post['content'] }}</p>
                         
                         @if(!empty($post['images']))
-                            <div class="post-images-container {{ count($post['images']) === 1 ? 'single-image' : 'multiple-images' }}">
+                            <div class="post-image-gallery">
                                 @foreach($post['images'] as $index => $image)
-                                    <img src="{{ $image }}" 
+                                    @php
+                                        $thumbnailUrl = str_contains($image, 'thumbnail_') ? $image : str_replace(basename($image), 'thumbnail_' . basename($image), $image);
+                                    @endphp
+                                    <img src="{{ $thumbnailUrl }}" 
                                          alt="Post image {{ $index + 1 }}" 
-                                         class="post-image"
-                                         data-post-id="{{ $post['id'] }}"
-                                         data-image-index="{{ $index }}"
-                                         onclick="openImageModal({{ $post['id'] }}, {{ $index }})">
+                                         class="image-thumbnail post-image-display"
+                                         data-full-image="{{ $image }}"
+                                         style="cursor: zoom-in;">
                                 @endforeach
-                                @if(count($post['images']) > 4)
-                                    <div class="more-images-indicator">
-                                        +{{ count($post['images']) - 4 }} more
-                                    </div>
-                                @endif
                             </div>
                         @endif
 
