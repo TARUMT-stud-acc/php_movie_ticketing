@@ -742,9 +742,6 @@
 @endpush
 
 @section('content')
-<!-- Real-time Updates Component -->
-<x-realtime-updates :user-id="auth()->id()" />
-
 <div class="forum-container">
     <!-- Sidebar with Popular Hashtags -->
     <div class="sidebar">
