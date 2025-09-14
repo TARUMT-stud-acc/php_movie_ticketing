@@ -588,6 +588,38 @@ document.addEventListener('DOMContentLoaded', function() {
             toggleComments(postId);
         });
     });
+
+    // Add event listeners for like buttons
+    document.querySelectorAll('.like-form').forEach(form => {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const postId = this.action.split('/').pop();
+            const button = this.querySelector('.like-btn');
+            const likeCount = button.querySelector('.like-count');
+            
+            // Disable button during request
+            button.disabled = true;
+            
+            fetch(this.action, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.text())
+            .then(html => {
+                // Reload the page to show updated state
+                window.location.reload();
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                button.disabled = false;
+            });
+        });
+    });
 });
 </script>
 @endpush

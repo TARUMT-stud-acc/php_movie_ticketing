@@ -15,6 +15,12 @@ class PostLikeObserver
         // Load relationships for broadcasting
         $postLike->load(['user', 'post']);
         
+        // Update post like count
+        $post = $postLike->post;
+        if ($post) {
+            $post->increment('noOfLikes');
+        }
+        
         // Dispatch event for real-time updates
         event(new PostLiked($postLike, 'liked'));
         
@@ -33,6 +39,12 @@ class PostLikeObserver
     {
         // Load relationships for broadcasting
         $postLike->load(['user', 'post']);
+        
+        // Update post like count
+        $post = $postLike->post;
+        if ($post) {
+            $post->decrement('noOfLikes');
+        }
         
         // Dispatch event for real-time updates
         event(new PostLiked($postLike, 'unliked'));

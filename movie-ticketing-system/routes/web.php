@@ -200,6 +200,31 @@ Route::get('/realtime/test', function () {
     ]);
 })->name('realtime.test');
 
+// Test endpoint for like functionality
+Route::get('/test-like/{postId}', function ($postId) {
+    if (!session('user_id')) {
+        return response('Unauthorized', 401);
+    }
+    
+    $post = \App\Models\Post::find($postId);
+    if (!$post) {
+        return response('Post not found', 404);
+    }
+    
+    $userId = session('user_id');
+    $isLiked = $post->isLikedBy($userId);
+    $likeCount = $post->like_count;
+    
+    return response()->json([
+        'post_id' => $postId,
+        'user_id' => $userId,
+        'is_liked' => $isLiked,
+        'like_count' => $likeCount,
+        'noOfLikes' => $post->noOfLikes,
+        'total_likes_in_db' => $post->likes()->count()
+    ]);
+})->name('test.like');
+
 // Test page route
 Route::get('/test-api', function () {
     return view('test-api');

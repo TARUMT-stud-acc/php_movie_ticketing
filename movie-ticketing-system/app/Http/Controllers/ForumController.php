@@ -223,6 +223,15 @@ class ForumController extends Controller
         // Dispatch PostLiked event for real-time updates
         event(new PostLiked($likeForEvent, $action));
 
+        // Log the action for debugging
+        Log::info('Like toggle action', [
+            'post_id' => $id,
+            'user_id' => $user->userID,
+            'action' => $action,
+            'liked' => $liked,
+            'current_like_count' => $post->fresh()->noOfLikes
+        ]);
+
         return redirect()->back()->with('success', $liked ? 'Post liked!' : 'Post unliked!');
     }
 

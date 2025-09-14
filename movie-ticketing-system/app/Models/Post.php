@@ -140,7 +140,17 @@ class Post extends Model
      */
     public function isLikedBy($userId)
     {
-        return $this->likes()->where('userID', $userId)->exists();
+        $isLiked = $this->likes()->where('userID', $userId)->exists();
+        
+        // Debug logging
+        \Log::info('Checking if post is liked by user', [
+            'post_id' => $this->id,
+            'user_id' => $userId,
+            'is_liked' => $isLiked,
+            'total_likes' => $this->likes()->count()
+        ]);
+        
+        return $isLiked;
     }
 
     /**
