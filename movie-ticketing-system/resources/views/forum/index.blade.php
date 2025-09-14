@@ -94,19 +94,41 @@
     }
 
     .search-btn {
-        padding: 0.75rem 1rem;
-        background: var(--primary-red);
-        color: var(--text-color);
+        padding: 0.75rem 1.5rem;
+        background: linear-gradient(135deg, var(--primary-red) 0%, #ff4757 100%);
+        color: white;
         border: 2px solid var(--primary-red);
         border-top-left-radius: 0;
         border-bottom-left-radius: 0;
         cursor: pointer;
-        transition: all 0.3s ease;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+        font-weight: 600;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 4px 15px rgba(255, 107, 107, 0.3);
+    }
+
+    .search-btn::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+        transition: left 0.6s ease;
+    }
+
+    .search-btn:hover::before {
+        left: 100%;
     }
 
     .search-btn:hover {
-        background: transparent;
+        background: linear-gradient(135deg, transparent 0%, rgba(255, 107, 107, 0.1) 100%);
         color: var(--primary-red);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(255, 107, 107, 0.4);
     }
 
     .filter-dropdown {
@@ -119,28 +141,143 @@
     }
 
     .filter-btn, .clear-filter-btn {
-        padding: 0.75rem 1rem;
-        border: 2px solid var(--primary-red);
-        background: transparent;
+        padding: 0.75rem 1.5rem;
+        border: 2px solid rgba(255, 107, 107, 0.3);
+        background: rgba(255, 107, 107, 0.08);
         color: var(--primary-red);
-        border-radius: var(--border-radius);
+        border-radius: 25px;
         cursor: pointer;
-        transition: all 0.3s ease;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        font-weight: 500;
+        position: relative;
+        overflow: hidden;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 2px 10px rgba(255, 107, 107, 0.1);
+    }
+
+    .filter-btn::before, .clear-filter-btn::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+        transition: left 0.6s ease;
+    }
+
+    .filter-btn:hover::before, .clear-filter-btn:hover::before {
+        left: 100%;
     }
 
     .filter-btn:hover {
-        background: var(--primary-red);
-        color: var(--text-color);
+        background: linear-gradient(135deg, var(--primary-red) 0%, #ff4757 100%);
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(255, 107, 107, 0.3);
     }
 
     .clear-filter-btn {
         border-color: rgba(255, 255, 255, 0.3);
         color: rgba(255, 255, 255, 0.7);
+        background: rgba(255, 255, 255, 0.05);
     }
 
     .clear-filter-btn:hover {
-        background: rgba(255, 255, 255, 0.1);
-        color: var(--text-color);
+        background: rgba(255, 255, 255, 0.15);
+        color: white;
+        border-color: rgba(255, 255, 255, 0.5);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(255, 255, 255, 0.1);
+    }
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1rem 2rem;
+        border-radius: 30px;
+        text-decoration: none;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        font-weight: 600;
+        font-size: 1rem;
+        position: relative;
+        overflow: hidden;
+        backdrop-filter: blur(10px);
+        border: 2px solid transparent;
+    }
+
+    .btn::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+        transition: left 0.6s ease;
+    }
+
+    .btn:hover::before {
+        left: 100%;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, var(--primary-red) 0%, #ff4757 100%);
+        color: white;
+        border-color: var(--primary-red);
+        box-shadow: 0 6px 20px rgba(255, 107, 107, 0.3);
+    }
+
+    .btn-primary:hover {
+        background: linear-gradient(135deg, #ff4757 0%, #ff3742 100%);
+        transform: translateY(-3px) scale(1.02);
+        box-shadow: 0 12px 35px rgba(255, 107, 107, 0.4);
+        color: white;
+    }
+
+    .btn-primary i {
+        font-size: 1.1em;
+        transition: transform 0.3s ease;
+    }
+
+    .btn-primary:hover i {
+        transform: rotate(90deg);
+    }
+
+    /* Responsive Button Adjustments */
+    @media (max-width: 768px) {
+        .btn {
+            padding: 0.8rem 1.5rem;
+            font-size: 0.9rem;
+        }
+        
+        .like-btn, .comment-btn, .delete-btn {
+            padding: 0.6rem 1rem;
+            font-size: 0.85rem;
+        }
+        
+        .search-btn {
+            padding: 0.75rem 1.2rem;
+        }
+        
+        .filter-btn, .clear-filter-btn {
+            padding: 0.6rem 1.2rem;
+            font-size: 0.85rem;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .btn {
+            padding: 0.7rem 1.2rem;
+            font-size: 0.85rem;
+            gap: 0.5rem;
+        }
+        
+        .like-btn, .comment-btn, .delete-btn {
+            padding: 0.5rem 0.8rem;
+            font-size: 0.8rem;
+        }
     }
 
     .post-item {
@@ -259,22 +396,53 @@
     }
 
     .like-btn, .comment-btn {
-        background: none;
-        border: none;
-        color: rgba(255, 255, 255, 0.6);
+        background: rgba(255, 255, 255, 0.08);
+        border: 2px solid rgba(255, 255, 255, 0.15);
+        color: rgba(255, 255, 255, 0.8);
         cursor: pointer;
-        padding: 0.5rem;
-        border-radius: var(--border-radius);
-        transition: all 0.3s ease;
+        padding: 0.8rem 1.2rem;
+        border-radius: 25px;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         text-decoration: none;
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.6rem;
+        font-weight: 500;
+        font-size: 0.9rem;
+        position: relative;
+        overflow: hidden;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    }
+
+    .like-btn::before, .comment-btn::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+        transition: left 0.6s ease;
+    }
+
+    .like-btn:hover::before, .comment-btn:hover::before {
+        left: 100%;
     }
 
     .like-btn:hover, .comment-btn:hover {
-        background: rgba(255, 255, 255, 0.1);
-        color: var(--text-color);
+        background: rgba(255, 107, 107, 0.15);
+        border-color: rgba(255, 107, 107, 0.4);
+        color: #ff6b6b;
+        transform: translateY(-3px);
+        box-shadow: 0 8px 25px rgba(255, 107, 107, 0.3);
+    }
+
+    .comment-btn:hover {
+        background: rgba(69, 183, 209, 0.15);
+        border-color: rgba(69, 183, 209, 0.4);
+        color: #45b7d1;
+        box-shadow: 0 8px 25px rgba(69, 183, 209, 0.3);
     }
 
     .like-btn.liked {
@@ -282,18 +450,42 @@
     }
 
     .delete-btn {
-        background: none;
-        border: none;
+        background: linear-gradient(135deg, rgba(255, 107, 107, 0.1) 0%, rgba(220, 53, 69, 0.2) 100%);
+        border: 2px solid rgba(255, 107, 107, 0.3);
         color: #ff6b6b;
         cursor: pointer;
-        padding: 0.5rem;
-        border-radius: var(--border-radius);
-        transition: all 0.3s ease;
-        font-size: 0.8rem;
+        padding: 0.8rem 1.2rem;
+        border-radius: 25px;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        font-weight: 600;
+        font-size: 0.85rem;
+        position: relative;
+        overflow: hidden;
+        backdrop-filter: blur(10px);
+        box-shadow: 0 2px 10px rgba(255, 107, 107, 0.1);
+    }
+
+    .delete-btn::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.15), transparent);
+        transition: left 0.6s ease;
+    }
+
+    .delete-btn:hover::before {
+        left: 100%;
     }
 
     .delete-btn:hover {
-        background: rgba(255, 107, 107, 0.1);
+        background: linear-gradient(135deg, rgba(255, 107, 107, 0.3) 0%, rgba(220, 53, 69, 0.4) 100%);
+        border-color: #ff6b6b;
+        color: white;
+        transform: translateY(-3px) scale(1.02);
+        box-shadow: 0 10px 30px rgba(255, 107, 107, 0.4);
     }
 
     .comments-section {

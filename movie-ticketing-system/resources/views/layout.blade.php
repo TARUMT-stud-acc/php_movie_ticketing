@@ -29,7 +29,7 @@
             <nav class="main-nav">
                 <ul class="nav-list">
                     <li><a href="{{ url('/') }}">HOME</a></li>
-                    <li><a href="{{ url('/bookings') }}">MOVIES</a></li>
+                    <li><a href="{{ route('booking.index') }}">MOVIES</a></li>
                     <li><a href="{{ url('/forum') }}">FORUM</a></li>
                     @if(session('user_name'))
                     <li class="dropdown">

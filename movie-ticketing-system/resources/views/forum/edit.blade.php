@@ -138,56 +138,124 @@
     }
 
     .image-gallery {
-        display: flex;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-        margin-top: 0.5rem;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+        gap: 1rem;
+        margin-top: 1rem;
+        padding: 1rem;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: var(--border-radius);
+        border: 1px solid rgba(255, 255, 255, 0.1);
     }
 
     .image-item {
         position: relative;
-        width: 100px;
-        height: 100px;
-        border-radius: var(--border-radius);
+        width: 120px;
+        height: 120px;
+        border-radius: 8px;
         overflow: hidden;
         border: 2px solid rgba(255, 255, 255, 0.2);
+        transition: all 0.3s ease;
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    .image-item:hover {
+        border-color: var(--primary-red);
+        transform: scale(1.02);
+        box-shadow: 0 4px 15px rgba(255, 107, 107, 0.3);
     }
 
     .image-item img {
         width: 100%;
         height: 100%;
         object-fit: cover;
+        display: block;
+        transition: transform 0.3s ease;
+    }
+
+    .image-item:hover img {
+        transform: scale(1.05);
     }
 
     .image-item .remove-image {
         position: absolute;
-        top: 0.25rem;
-        right: 0.25rem;
-        background: rgba(255, 0, 0, 0.8);
+        top: 0.5rem;
+        right: 0.5rem;
+        background: rgba(255, 71, 87, 0.9);
         color: white;
         border: none;
         border-radius: 50%;
-        width: 20px;
-        height: 20px;
+        width: 24px;
+        height: 24px;
         cursor: pointer;
-        font-size: 0.8rem;
+        font-size: 14px;
+        font-weight: bold;
         display: flex;
         align-items: center;
         justify-content: center;
+        transition: all 0.3s ease;
+        backdrop-filter: blur(5px);
+        z-index: 10;
+    }
+
+    .image-item .remove-image:hover {
+        background: rgba(255, 71, 87, 1);
+        transform: scale(1.1);
+        box-shadow: 0 2px 8px rgba(255, 71, 87, 0.4);
     }
 
     .image-preview {
-        margin-top: 10px;
-        padding: 10px;
-        background: rgba(255, 255, 255, 0.1);
+        margin-top: 1rem;
+        padding: 1rem;
+        background: rgba(255, 255, 255, 0.05);
         border-radius: var(--border-radius);
-        text-align: center;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        display: none;
     }
 
     .image-preview img {
-        max-width: 200px;
+        max-width: 150px;
+        max-height: 150px;
+        object-fit: cover;
+        border-radius: 8px;
+        margin: 5px;
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        transition: all 0.3s ease;
+    }
+
+    .image-preview img:hover {
+        border-color: var(--primary-red);
+        transform: scale(1.05);
+    }
+
+    /* No images placeholder */
+    .no-images-message {
+        text-align: center;
+        color: rgba(255, 255, 255, 0.6);
+        font-style: italic;
+        padding: 2rem;
+        border: 2px dashed rgba(255, 255, 255, 0.2);
         border-radius: var(--border-radius);
-        margin-top: 10px;
+        background: rgba(255, 255, 255, 0.02);
+    }
+
+    /* File input styling */
+    .form-control[type="file"] {
+        padding: 1rem;
+        border: 2px dashed rgba(255, 255, 255, 0.3);
+        background: rgba(255, 255, 255, 0.05);
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+
+    .form-control[type="file"]:hover {
+        border-color: var(--primary-red);
+        background: rgba(255, 107, 107, 0.1);
+    }
+
+    .form-control[type="file"]:focus {
+        border-color: var(--primary-red);
+        box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.2);
     }
 </style>
 @endpush
@@ -247,19 +315,48 @@
                 @enderror
             </div>
 
-            @if($post->image_path)
+            @if($post->images && count($post->images) > 0)
                 <div class="form-group">
                     <label>Current Images</label>
                     <div class="current-images">
                         <div class="image-gallery">
-                            @foreach(explode('|', $post->image_path) as $image)
+                            @php
+                                $rawImages = [];
+                                if (!empty($post->image_path)) {
+                                    $separators = [',', '|', ';'];
+                                    foreach ($separators as $separator) {
+                                        if (strpos($post->image_path, $separator) !== false) {
+                                            $rawImages = array_filter(
+                                                array_map('trim', explode($separator, $post->image_path)),
+                                                function ($path) {
+                                                    return !empty($path) && $path !== 'null';
+                                                }
+                                            );
+                                            break;
+                                        }
+                                    }
+                                    if (empty($rawImages) && !empty($post->image_path)) {
+                                        $rawImages = [$post->image_path];
+                                    }
+                                }
+                            @endphp
+                            
+                            @foreach($post->images as $index => $imageUrl)
                                 <div class="image-item">
-                                    <img src="{{ Storage::url($image) }}" alt="Post image">
-                                    <button type="button" class="remove-image" onclick="removeImage('{{ $image }}')">×</button>
+                                    <img src="{{ $imageUrl }}" alt="Post image {{ $index + 1 }}" 
+                                         onerror="this.parentElement.style.display='none';">
+                                    <button type="button" class="remove-image" onclick="removeImageByIndex({{ $index }}, '{{ isset($rawImages[$index]) ? $rawImages[$index] : '' }}')" title="Remove image">×</button>
                                 </div>
                             @endforeach
                         </div>
                         <input type="hidden" id="delete_images" name="delete_images" value="">
+                    </div>
+                </div>
+            @else
+                <div class="form-group">
+                    <label>Current Images</label>
+                    <div class="no-images-message">
+                        No images uploaded yet
                     </div>
                 </div>
             @endif
@@ -288,7 +385,7 @@
 </div>
 
 <script>
-// Simple image preview functionality
+// Enhanced image preview functionality
 function previewImages(input) {
     const preview = document.getElementById('imagePreview');
     preview.innerHTML = '';
@@ -297,27 +394,84 @@ function previewImages(input) {
     if (input.files && input.files.length > 0) {
         preview.style.display = 'block';
         
+        // Create a container for better layout
+        const container = document.createElement('div');
+        container.style.display = 'flex';
+        container.style.flexWrap = 'wrap';
+        container.style.gap = '10px';
+        container.style.justifyContent = 'center';
+        
         Array.from(input.files).forEach((file, index) => {
             if (file.type.startsWith('image/')) {
                 const reader = new FileReader();
                 reader.onload = function(e) {
+                    const imgContainer = document.createElement('div');
+                    imgContainer.style.position = 'relative';
+                    imgContainer.style.display = 'inline-block';
+                    
                     const img = document.createElement('img');
                     img.src = e.target.result;
                     img.alt = 'Preview ' + (index + 1);
-                    img.style.margin = '5px';
-                    img.style.maxWidth = '150px';
-                    img.style.maxHeight = '150px';
+                    img.style.width = '120px';
+                    img.style.height = '120px';
                     img.style.objectFit = 'cover';
-                    img.style.borderRadius = '4px';
-                    preview.appendChild(img);
+                    img.style.borderRadius = '8px';
+                    img.style.border = '2px solid rgba(255, 255, 255, 0.2)';
+                    img.style.transition = 'all 0.3s ease';
+                    
+                    // Add hover effect
+                    img.addEventListener('mouseenter', function() {
+                        this.style.borderColor = '#ff6b6b';
+                        this.style.transform = 'scale(1.02)';
+                    });
+                    
+                    img.addEventListener('mouseleave', function() {
+                        this.style.borderColor = 'rgba(255, 255, 255, 0.2)';
+                        this.style.transform = 'scale(1)';
+                    });
+                    
+                    imgContainer.appendChild(img);
+                    container.appendChild(imgContainer);
                 };
                 reader.readAsDataURL(file);
             }
         });
+        
+        preview.appendChild(container);
     }
 }
 
-// Remove image functionality
+// Remove image functionality by index
+function removeImageByIndex(index, imagePath) {
+    if (imagePath) {
+        const deleteImagesInput = document.getElementById('delete_images');
+        let deletedImages = deleteImagesInput.value ? deleteImagesInput.value.split('|') : [];
+        
+        if (!deletedImages.includes(imagePath)) {
+            deletedImages.push(imagePath);
+            deleteImagesInput.value = deletedImages.join('|');
+        }
+    }
+    
+    // Remove from display with animation
+    const imageItem = event.target.parentElement;
+    imageItem.style.transform = 'scale(0)';
+    imageItem.style.opacity = '0';
+    
+    setTimeout(() => {
+        imageItem.remove();
+        
+        // Check if gallery is empty and show no images message
+        const gallery = document.querySelector('.image-gallery');
+        const remainingImages = gallery.querySelectorAll('.image-item');
+        
+        if (remainingImages.length === 0) {
+            gallery.innerHTML = '<div class="no-images-message">No images uploaded yet</div>';
+        }
+    }, 300);
+}
+
+// Legacy remove image functionality (keeping for backwards compatibility)
 function removeImage(imagePath) {
     const deleteImagesInput = document.getElementById('delete_images');
     let deletedImages = deleteImagesInput.value ? deleteImagesInput.value.split('|') : [];
@@ -327,8 +481,22 @@ function removeImage(imagePath) {
         deleteImagesInput.value = deletedImages.join('|');
     }
     
-    // Remove from display
-    event.target.parentElement.remove();
+    // Remove from display with animation
+    const imageItem = event.target.parentElement;
+    imageItem.style.transform = 'scale(0)';
+    imageItem.style.opacity = '0';
+    
+    setTimeout(() => {
+        imageItem.remove();
+        
+        // Check if gallery is empty and show no images message
+        const gallery = document.querySelector('.image-gallery');
+        const remainingImages = gallery.querySelectorAll('.image-item');
+        
+        if (remainingImages.length === 0) {
+            gallery.innerHTML = '<div class="no-images-message">No images uploaded yet</div>';
+        }
+    }, 300);
 }
 
 // Auto-hide alerts after 5 seconds
