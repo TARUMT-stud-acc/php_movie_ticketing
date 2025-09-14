@@ -27,10 +27,7 @@ class ForumController extends Controller
         $sort = $request->get('sort', 'recent');
 
         // Get posts directly from database instead of API call
-        $postsQuery = Post::with(['author', 'hashtags'])
-                         ->select('posts.*')
-                         ->selectRaw('(SELECT COUNT(*) FROM post_likes WHERE post_likes.postID = posts.id) as likes_count')
-                         ->selectRaw('(SELECT COUNT(*) FROM comments WHERE comments.postID = posts.id AND parent_comment_id IS NULL) as comments_count');
+        $postsQuery = Post::with(['author', 'hashtags']);
 
         // Apply search filter
         if (!empty($search)) {
@@ -86,18 +83,34 @@ class ForumController extends Controller
                 ->with('error', 'Please fix the validation errors.');
         }
 
-        $user = Auth::user();
-        if (!$user) {
+        if (!Session::has('user_id')) {
             return redirect()->route('login')->with('error', 'Please log in to create a post.');
+        }
+        
+        $user = \App\Models\User::where('userID', Session::get('user_id'))->first();
+        if (!$user) {
+            return redirect()->route('login')->with('error', 'User not found.');
         }
 
         // Create the post
-        $post = Post::create([
-            'title' => $request->title,
-            'content' => $request->input('content'),
-            'userID' => $user->userID,
-            'status' => 'published',
-        ]);
+        try {
+            $post = Post::create([
+                'title' => $request->title,
+                'content' => $request->input('content'),
+                'userID' => $user->userID,
+            ]);
+            
+            \Log::info('Post created successfully', [
+                'post_id' => $post->id,
+                'title' => $post->title,
+                'user_id' => $user->userID
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Error creating post: ' . $e->getMessage());
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Failed to create post. Please try again.');
+        }
 
         // Handle image uploads
         if ($request->hasFile('images')) {
@@ -112,7 +125,16 @@ class ForumController extends Controller
 
         // Process hashtags
         if (!empty($request->hashtags)) {
-            $this->processHashtags($post->id, $request->hashtags);
+            try {
+                $this->processHashtags($post->id, $request->hashtags);
+                \Log::info('Hashtags processed successfully', [
+                    'post_id' => $post->id,
+                    'hashtags' => $request->hashtags
+                ]);
+            } catch (\Exception $e) {
+                \Log::error('Error processing hashtags: ' . $e->getMessage());
+                // Don't fail the entire post creation for hashtag errors
+            }
         }
 
         return redirect()->route('forum.index')
@@ -149,8 +171,8 @@ class ForumController extends Controller
         // Calculate user statistics
         $stats = [
             'total_posts' => Post::where('userID', $user->userID)->count(),
-            'total_likes_received' => Post::where('userID', $user->userID)->withCount('likes')->get()->sum('likes_count'),
-            'total_comments_received' => Post::where('userID', $user->userID)->withCount('comments')->get()->sum('comments_count'),
+            'total_likes_received' => Post::where('userID', $user->userID)->sum('noOfLikes'),
+            'total_comments_received' => Post::where('userID', $user->userID)->sum('noOfComments'),
             'total_likes_given' => PostLike::where('userID', $user->userID)->count(),
             'total_comments_made' => Comment::where('userID', $user->userID)->where('is_deleted', false)->count(),
         ];
@@ -472,8 +494,8 @@ class ForumController extends Controller
 
         $stats = [
             'total_posts' => Post::where('userID', $user->userID)->count(),
-            'total_likes_received' => Post::where('userID', $user->userID)->withCount('likes')->get()->sum('likes_count'),
-            'total_comments_received' => Post::where('userID', $user->userID)->withCount('comments')->get()->sum('comments_count'),
+            'total_likes_received' => Post::where('userID', $user->userID)->sum('noOfLikes'),
+            'total_comments_received' => Post::where('userID', $user->userID)->sum('noOfComments'),
             'total_likes_given' => PostLike::where('userID', $user->userID)->count(),
             'total_comments_made' => Comment::where('userID', $user->userID)->where('is_deleted', false)->count(),
         ];

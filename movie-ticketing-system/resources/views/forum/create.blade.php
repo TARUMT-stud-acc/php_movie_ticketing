@@ -2,6 +2,17 @@
 
 @section('title', 'Create Post')
 
+@if(!session('user_id'))
+    <div class="create-discussion-container">
+        <div class="form-title">Access Denied</div>
+        <div class="error-message">
+            <h3>Please log in to create a post</h3>
+            <p>You need to be logged in to create new discussions.</p>
+            <a href="/login" class="btn btn-primary">Go to Login</a>
+        </div>
+    </div>
+@else
+
 @push('styles')
 <style>
     .create-discussion-container {
@@ -305,7 +316,8 @@
         <h3>Error Creating Post</h3>
         <p id="error-text"></p>
     </div>
-</div>
+    </div>
+@endif
 @endsection
 
 @push('scripts')

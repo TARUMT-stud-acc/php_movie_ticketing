@@ -468,20 +468,20 @@
                                         @csrf
                                         <button type="submit" class="like-btn {{ $post->isLikedBy(session('user_id')) ? 'liked' : '' }}">
                                             <i class="fas fa-heart"></i>
-                                            <span class="like-count">{{ $post->likes_count ?? 0 }}</span>
+                                            <span class="like-count">{{ $post->like_count }}</span>
                                         </button>
                                     </form>
                                 @else
                                     <button class="like-btn disabled" disabled title="Please log in to like posts">
                                         <i class="fas fa-heart"></i>
-                                        <span class="like-count">{{ $post->likes_count ?? 0 }}</span>
+                                        <span class="like-count">{{ $post->like_count }}</span>
                                     </button>
                                 @endif
                             </div>
                             <div class="stat-item">
                                 <button class="comment-toggle-btn" data-post-id="{{ $post->id }}">
                                     <i class="fas fa-comment"></i>
-                                    <span class="comment-count">{{ $post->comments_count ?? 0 }}</span>
+                                    <span class="comment-count">{{ $post->comment_count }}</span>
                                 </button>
                             </div>
                             @auth

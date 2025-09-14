@@ -25,8 +25,8 @@ class Post extends Model
         'content',
         'image_path',
         'userID',
-        'status',
-        'view_count',
+        'noOfLikes',
+        'noOfComments',
     ];
 
     /**
@@ -37,7 +37,8 @@ class Post extends Model
     protected $casts = [
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
-        'view_count' => 'integer',
+        'noOfLikes' => 'integer',
+        'noOfComments' => 'integer',
     ];
 
     /**
@@ -123,7 +124,7 @@ class Post extends Model
      */
     public function getLikeCountAttribute()
     {
-        return $this->likes()->count();
+        return $this->noOfLikes ?? 0;
     }
 
     /**
@@ -131,7 +132,7 @@ class Post extends Model
      */
     public function getCommentCountAttribute()
     {
-        return $this->comments()->count();
+        return $this->noOfComments ?? 0;
     }
 
     /**
