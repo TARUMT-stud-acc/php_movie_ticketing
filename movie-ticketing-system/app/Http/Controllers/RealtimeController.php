@@ -15,6 +15,7 @@ use App\Events\PostUpdated;
 use App\Events\PostDeleted;
 use App\Events\CommentAdded;
 use App\Events\PostLiked;
+use Illuminate\Support\Facades\Log;
 
 class RealtimeController extends Controller
 {
@@ -57,12 +58,11 @@ class RealtimeController extends Controller
         $startTime = time();
         $maxDuration = 300; // 5 minutes max connection time
         $connectionStart = time();
-
-        \Log::info('Starting realtime stream for user: ' . $user->userID);
+        Log::info('Starting realtime stream for user: ' . $user->userID);
 
         // Send initial connection event
-        if (!$this->sendSSE("connection", "connected", 0)) {
-            \Log::error('Failed to send initial connection event');
+        if (!$this->sendSSE("connection", "connected", $lastEventId)) {
+            Log::error('Failed to send initial connection event');
             return;
         }
 
@@ -87,19 +87,18 @@ class RealtimeController extends Controller
             // Get recent forum activity
             try {
                 $updates = $this->getRecentUpdates($lastEventId);
-                
                 foreach ($updates as $update) {
                     if (!$this->sendSSE($update['event'], $update['data'], $update['id'])) {
-                        \Log::error('Failed to send SSE event: ' . $update['event']);
+                        Log::error('Failed to send SSE event: ' . $update['event']);
                         break 2; // Break out of both loops
                     }
                     $lastEventId = $update['id'];
                 }
             } catch (\Exception $e) {
-                \Log::error('Error in realtime stream loop: ' . $e->getMessage());
+            } catch (\Exception $e) {
+                Log::error('Error in realtime stream loop: ' . $e->getMessage());
                 break;
             }
-
             // Sleep for 1 second before checking again
             sleep(1);
         }
@@ -153,7 +152,7 @@ class RealtimeController extends Controller
     /**
      * Get updates from database as fallback
      */
-    private function getDatabaseUpdates($lastEventId)
+        private function getDatabaseUpdates($lastEventId)
     {
         $updates = [];
 
@@ -197,7 +196,7 @@ class RealtimeController extends Controller
                 ];
             }
         } catch (\Exception $e) {
-            \Log::error('Error fetching comments for realtime updates: ' . $e->getMessage());
+            Log::error('Error fetching comments for realtime updates: ' . $e->getMessage());
         }
 
         // Get recent likes (last 5 minutes)
@@ -224,10 +223,10 @@ class RealtimeController extends Controller
                 ];
             }
         } catch (\Exception $e) {
-            \Log::error('Error fetching likes for realtime updates: ' . $e->getMessage());
+            Log::error('Error fetching likes for realtime updates: ' . $e->getMessage());
         }
 
-        return $updates;
+        return $updates; // Add missing return statement
     }
 
     /**
