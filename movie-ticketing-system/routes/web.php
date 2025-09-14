@@ -225,6 +225,36 @@ Route::get('/test-like/{postId}', function ($postId) {
     ]);
 })->name('test.like');
 
+// Test endpoint for comment functionality
+Route::get('/test-comment/{postId}', function ($postId) {
+    if (!session('user_id')) {
+        return response('Unauthorized', 401);
+    }
+    
+    $post = \App\Models\Post::find($postId);
+    if (!$post) {
+        return response('Post not found', 404);
+    }
+    
+    $commentCount = $post->comment_count;
+    $totalCommentsInDb = $post->comments()->count();
+    
+    return response()->json([
+        'post_id' => $postId,
+        'comment_count' => $commentCount,
+        'noOfComments' => $post->noOfComments,
+        'total_comments_in_db' => $totalCommentsInDb,
+        'comments' => $post->comments()->with('user')->get()->map(function($comment) {
+            return [
+                'id' => $comment->id,
+                'content' => $comment->content,
+                'author' => $comment->user->name ?? 'Unknown',
+                'created_at' => $comment->created_at
+            ];
+        })
+    ]);
+})->name('test.comment');
+
 // Test page route
 Route::get('/test-api', function () {
     return view('test-api');

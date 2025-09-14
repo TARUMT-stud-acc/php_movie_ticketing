@@ -15,6 +15,12 @@ class CommentObserver
         // Load relationships for broadcasting
         $comment->load(['user', 'post']);
         
+        // Update post comment count
+        $post = $comment->post;
+        if ($post) {
+            $post->increment('noOfComments');
+        }
+        
         // Only broadcast if comment is not deleted
         if (!$comment->is_deleted) {
             event(new CommentAdded($comment));
@@ -23,8 +29,8 @@ class CommentObserver
         // Log the activity
         \Log::info('New comment added', [
             'comment_id' => $comment->id,
-            'post_id' => $comment->post_id,
-            'user_id' => $comment->user_id,
+            'post_id' => $comment->postID,
+            'user_id' => $comment->userID,
             'content_preview' => substr($comment->content, 0, 50) . '...',
             'created_at' => $comment->created_at
         ]);
@@ -59,11 +65,17 @@ class CommentObserver
      */
     public function deleted(Comment $comment): void
     {
+        // Update post comment count
+        $post = $comment->post;
+        if ($post) {
+            $post->decrement('noOfComments');
+        }
+        
         // Log the activity
         \Log::info('Comment deleted', [
             'comment_id' => $comment->id,
-            'post_id' => $comment->post_id,
-            'user_id' => $comment->user_id,
+            'post_id' => $comment->postID,
+            'user_id' => $comment->userID,
             'deleted_at' => now()
         ]);
     }
@@ -79,11 +91,17 @@ class CommentObserver
         // Dispatch event for real-time updates
         event(new CommentAdded($comment));
         
+        // Update post comment count
+        $post = $comment->post;
+        if ($post) {
+            $post->increment('noOfComments');
+        }
+        
         // Log the activity
         \Log::info('Comment restored', [
             'comment_id' => $comment->id,
-            'post_id' => $comment->post_id,
-            'user_id' => $comment->user_id,
+            'post_id' => $comment->postID,
+            'user_id' => $comment->userID,
             'restored_at' => now()
         ]);
     }

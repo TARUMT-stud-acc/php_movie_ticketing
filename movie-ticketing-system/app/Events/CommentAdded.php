@@ -32,8 +32,8 @@ class CommentAdded implements ShouldBroadcast
     {
         return [
             new Channel('forum'),
-            new Channel('post.' . $this->comment->post_id),
-            new PrivateChannel('user.' . $this->comment->post->author_id)
+            new Channel('post.' . $this->comment->postID),
+            new PrivateChannel('user.' . $this->comment->post->userID)
         ];
     }
 
@@ -47,11 +47,11 @@ class CommentAdded implements ShouldBroadcast
                 'id' => $this->comment->id,
                 'content' => $this->comment->content,
                 'author' => [
-                    'id' => $this->comment->user->id,
+                    'id' => $this->comment->user->userID,
                     'name' => $this->comment->user->name,
-                    'initials' => $this->comment->user->initials,
+                    'initials' => $this->comment->user->initials ?? substr($this->comment->user->name, 0, 2),
                 ],
-                'post_id' => $this->comment->post_id,
+                'post_id' => $this->comment->postID,
                 'created_at' => $this->comment->created_at,
                 'formatted_date' => $this->comment->created_at->diffForHumans(),
             ],

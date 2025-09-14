@@ -259,20 +259,33 @@ class ForumController extends Controller
 
         $post = Post::findOrFail($id);
 
-        $comment = Comment::create([
-            'postID' => $id,
-            'userID' => $user->userID,
-            'content' => $request->input('content'),
-            'is_deleted' => false,
-        ]);
+        try {
+            $comment = Comment::create([
+                'postID' => $id,
+                'userID' => $user->userID,
+                'content' => $request->input('content'),
+                'is_deleted' => false,
+            ]);
 
-        // Load the user relationship for the event
-        $comment->load('user');
+            // Load the user relationship for the event
+            $comment->load('user');
 
-        // Dispatch CommentAdded event for real-time updates
-        event(new CommentAdded($comment));
+            // Dispatch CommentAdded event for real-time updates
+            event(new CommentAdded($comment));
 
-        return redirect()->back()->with('success', 'Comment added successfully!');
+            // Log the action for debugging
+            Log::info('Comment added successfully', [
+                'comment_id' => $comment->id,
+                'post_id' => $id,
+                'user_id' => $user->userID,
+                'current_comment_count' => $post->fresh()->noOfComments
+            ]);
+
+            return redirect()->back()->with('success', 'Comment added successfully!');
+        } catch (\Exception $e) {
+            Log::error('Error adding comment: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Failed to add comment. Please try again.');
+        }
     }
 
     /**
