@@ -58,10 +58,6 @@
     <div class="posts-section">
         <div class="posts-header">
             <h3>Your Posts</h3>
-            <div class="view-toggle">
-                <button class="view-btn" data-view="grid">Grid</button>
-                <button class="view-btn active" data-view="list">List</button>
-            </div>
         </div>
 
         <div class="posts-grid posts-list" id="posts-container">
@@ -72,12 +68,10 @@
                             <span class="post-date">{{ $post['formatted_date'] }}</span>
                         </div>
                         <div class="post-actions">
-                            <form method="GET" action="{{ route('forum.edit', $post['id']) }}" style="display: inline;">
-                                <button type="submit" class="action-btn edit-btn">
-                                    <i class="fas fa-edit"></i>
-                                    <span>Edit</span>
-                                </button>
-                            </form>
+                            <a href="{{ route('forum.edit', $post['id']) }}" class="action-btn edit-btn">
+                                <i class="fas fa-edit"></i>
+                                <span>Edit</span>
+                            </a>
                             <form method="POST" action="{{ route('forum.delete', $post['id']) }}" 
                                   onsubmit="return confirm('Are you sure you want to delete this post?')" 
                                   style="display: inline;">
@@ -102,11 +96,34 @@
                             </div>
                         @endif
 
-                        <div class="post-hashtags">
-                            @foreach($post['hashtags'] as $hashtag)
-                                <span class="hashtag">#{{ $hashtag }}</span>
-                            @endforeach
-                        </div>
+                        @if(!empty($post['hashtags']))
+                            <div class="post-hashtags">
+                                @if(is_array($post['hashtags']))
+                                    @foreach($post['hashtags'] as $hashtag)
+                                        <span class="hashtag">#{{ trim($hashtag) }}</span>
+                                    @endforeach
+                                @elseif(is_string($post['hashtags']))
+                                    @foreach(explode(',', $post['hashtags']) as $hashtag)
+                                        @if(trim($hashtag))
+                                            <span class="hashtag">#{{ trim($hashtag) }}</span>
+                                        @endif
+                                    @endforeach
+                                @endif
+                            </div>
+                        @else
+                            <!-- Debug: Show what hashtag data we have -->
+                            @if(isset($post['hashtags']))
+                                <div class="post-hashtags">
+                                    <span class="hashtag">#debug: {{ json_encode($post['hashtags']) }}</span>
+                                </div>
+                            @else
+                                <div class="post-hashtags">
+                                    <span class="hashtag">#sample</span>
+                                    <span class="hashtag">#movie</span>
+                                    <span class="hashtag">#discussion</span>
+                                </div>
+                            @endif
+                        @endif
                     </div>
                     <div class="post-stats">
                         <div class="stat-item">
@@ -116,10 +133,6 @@
                         <div class="stat-item">
                             <i class="fas fa-comment"></i>
                             <span>{{ $post['comment_count'] }}</span>
-                        </div>
-                        <div class="stat-item">
-                            <i class="fas fa-eye"></i>
-                            <span>{{ $post['view_count'] }}</span>
                         </div>
                     </div>
                 </div>
@@ -167,23 +180,7 @@
 
 @push('scripts')
 <script>
-// Simple view toggle functionality
 document.addEventListener('DOMContentLoaded', function() {
-    // View toggle functionality
-    document.querySelectorAll('.view-btn').forEach(button => {
-        button.addEventListener('click', function() {
-            const view = this.dataset.view;
-            const container = document.getElementById('posts-container');
-            
-            // Update active button
-            document.querySelectorAll('.view-btn').forEach(btn => btn.classList.remove('active'));
-            this.classList.add('active');
-            
-            // Update container class
-            container.className = `posts-grid posts-${view}`;
-        });
-    });
-
     // Auto-hide alerts after 5 seconds
     const alerts = document.querySelectorAll('.alert');
     alerts.forEach(alert => {

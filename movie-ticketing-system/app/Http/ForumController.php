@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Session;
 
 class ForumController extends Controller
 {
@@ -97,5 +98,97 @@ class ForumController extends Controller
         $stats = $data['stats'] ?? [];
 
         return view('forum.history', compact('posts', 'stats', 'search', 'sort'));
+    }
+
+    /**
+     * Show the edit form for a specific post.
+     */
+    public function edit(Request $request, $id)
+    {
+        // Check if user is logged in
+        if (!Session::has('user_id')) {
+            return redirect()->route('login')->with('error', 'Please log in first.');
+        }
+
+        // Make API call to get specific post for editing
+        $apiUrl = config('app.url') . '/api/posts/' . $id;
+        
+        $response = Http::withHeaders([
+            'Authorization' => 'Bearer ' . session('auth_token'),
+            'Accept' => 'application/json'
+        ])->get($apiUrl);
+
+        if (!$response->successful()) {
+            return redirect()->route('forum.history')->with('error', 'Post not found or you do not have permission to edit this post.');
+        }
+
+        $post = $response->json()['data'] ?? null;
+        
+        if (!$post) {
+            return redirect()->route('forum.history')->with('error', 'Post not found.');
+        }
+
+        return view('forum.edit', compact('post'));
+    }
+
+    /**
+     * Update a specific post.
+     */
+    public function update(Request $request, $id)
+    {
+        // Check if user is logged in
+        if (!Session::has('user_id')) {
+            return redirect()->route('login')->with('error', 'Please log in first.');
+        }
+
+        $request->validate([
+            'title' => 'required|string|max:255',
+            'content' => 'required|string',
+            'hashtags' => 'nullable|string'
+        ]);
+
+        // Make API call to update post
+        $apiUrl = config('app.url') . '/api/posts/' . $id;
+        
+        $response = Http::withHeaders([
+            'Authorization' => 'Bearer ' . session('auth_token'),
+            'Accept' => 'application/json',
+            'Content-Type' => 'application/json'
+        ])->put($apiUrl, [
+            'title' => $request->title,
+            'content' => $request->content,
+            'hashtags' => $request->hashtags
+        ]);
+
+        if ($response->successful()) {
+            return redirect()->route('forum.history')->with('success', 'Post updated successfully!');
+        } else {
+            return back()->with('error', 'Failed to update post. Please try again.');
+        }
+    }
+
+    /**
+     * Delete a specific post.
+     */
+    public function deletePost(Request $request, $id)
+    {
+        // Check if user is logged in
+        if (!Session::has('user_id')) {
+            return redirect()->route('login')->with('error', 'Please log in first.');
+        }
+
+        // Make API call to delete post
+        $apiUrl = config('app.url') . '/api/posts/' . $id;
+        
+        $response = Http::withHeaders([
+            'Authorization' => 'Bearer ' . session('auth_token'),
+            'Accept' => 'application/json'
+        ])->delete($apiUrl);
+
+        if ($response->successful()) {
+            return redirect()->route('forum.history')->with('success', 'Post deleted successfully!');
+        } else {
+            return back()->with('error', 'Failed to delete post. Please try again.');
+        }
     }
 }
