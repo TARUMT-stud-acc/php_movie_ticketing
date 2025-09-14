@@ -13,6 +13,7 @@ use App\Events\CommentAdded;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
@@ -329,9 +330,38 @@ class ForumController extends Controller
             return redirect()->back()->with('error', 'You can only delete your own posts.');
         }
 
-        $post->delete();
+        try {
+            // Use database transaction to ensure data integrity
+            DB::transaction(function () use ($post, $id) {
+                // Get all comments for this post (including replies)
+                $comments = Comment::where('postID', $id)->get();
+                
+                // Delete comment likes first (if CommentLike model exists)
+                if (class_exists('\App\Models\CommentLike')) {
+                    foreach ($comments as $comment) {
+                        \App\Models\CommentLike::where('commentID', $comment->id)->delete();
+                    }
+                }
+                
+                // Delete all comments related to this post
+                Comment::where('postID', $id)->delete();
+                
+                // Delete all post likes
+                PostLike::where('postID', $id)->delete();
+                
+                // Delete post hashtag relationships (pivot table entries)
+                $post->hashtags()->detach();
+                
+                // Finally delete the post
+                $post->delete();
+            });
 
-        return redirect()->back()->with('success', 'Post deleted successfully!');
+            return redirect()->back()->with('success', 'Post and all related data deleted successfully!');
+            
+        } catch (\Exception $e) {
+            Log::error('Post deletion failed: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Failed to delete post. Please try again. Error: ' . $e->getMessage());
+        }
     }
 
     /**

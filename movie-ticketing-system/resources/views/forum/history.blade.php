@@ -98,9 +98,16 @@
 
                         @if(!empty($post['hashtags']) && count($post['hashtags']) > 0)
                             <div class="post-hashtags">
-                                @foreach($post['hashtags'] as $hashtag)
-                                    <span class="hashtag">#{{ $hashtag }}</span>
-                                @endforeach
+                                @if(is_array($post['hashtags']))
+                                    @foreach($post['hashtags'] as $hashtag)
+                                        <span class="hashtag">#{{ $hashtag }}</span>
+                                    @endforeach
+                                @else
+                                    <div class="debug-hashtags">
+                                        <p>Hashtags debug: {{ var_dump($post['hashtags']) }}</p>
+                                        <span class="hashtag">{{ $post['hashtags'] }}</span>
+                                    </div>
+                                @endif
                             </div>
                         @endif
                     </div>

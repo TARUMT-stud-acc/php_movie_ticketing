@@ -6,6 +6,7 @@ use App\Models\Post;
 use App\Events\PostCreated;
 use App\Events\PostUpdated;
 use App\Events\PostDeleted;
+use Illuminate\Support\Facades\Log;
 
 class PostObserver
 {
@@ -21,10 +22,10 @@ class PostObserver
         event(new PostCreated($post));
         
         // Log the activity
-        \Log::info('New post created', [
+        Log::info('New post created', [
             'post_id' => $post->id,
             'title' => $post->title,
-            'author_id' => $post->author_id,
+            'author_id' => $post->userID,  // Fixed: Use userID instead of author_id
             'created_at' => $post->created_at
         ]);
     }
@@ -46,7 +47,7 @@ class PostObserver
         }
         
         // Log the activity
-        \Log::info('Post updated', [
+        Log::info('Post updated', [
             'post_id' => $post->id,
             'changes' => $changes,
             'updated_at' => $post->updated_at
@@ -60,13 +61,16 @@ class PostObserver
     {
         // Store the post data before it's completely removed
         $postId = $post->id;
-        $authorId = $post->author_id;
+        $authorId = $post->userID;  // Fixed: Use userID instead of author_id
         
-        // Dispatch event for real-time updates
-        event(new PostDeleted($postId, $authorId));
+        // Only dispatch event if we have a valid author ID
+        if ($authorId !== null) {
+            // Dispatch event for real-time updates
+            event(new PostDeleted($postId, $authorId));
+        }
         
         // Log the activity
-        \Log::info('Post deleted', [
+        Log::info('Post deleted', [
             'post_id' => $postId,
             'author_id' => $authorId,
             'deleted_at' => now()
@@ -85,9 +89,9 @@ class PostObserver
         event(new PostCreated($post));
         
         // Log the activity
-        \Log::info('Post restored', [
+        Log::info('Post restored', [
             'post_id' => $post->id,
-            'author_id' => $post->author_id,
+            'author_id' => $post->userID,  // Fixed: Use userID instead of author_id
             'restored_at' => now()
         ]);
     }
