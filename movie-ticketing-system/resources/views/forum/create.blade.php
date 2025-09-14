@@ -209,11 +209,21 @@
         <form id="createPostForm" action="{{ route('forum.store') }}" method="POST" enctype="multipart/form-data">
             @csrf
             
+            {{-- Hidden honeypot field to catch bots --}}
+            <input type="text" name="honeypot" style="display: none;" autocomplete="off">
+            
+            {{-- Additional CSRF protection --}}
+            <meta name="csrf-token" content="{{ csrf_token() }}">
+            
             <div class="form-group">
                 <label for="title">Post Title</label>
                 <input type="text" id="title" name="title" class="form-control" 
                        placeholder="Enter a compelling title for your post" 
-                       value="{{ old('title') }}" required>
+                       value="{{ old('title') }}" 
+                       required 
+                       maxlength="200"
+                       pattern="^[a-zA-Z0-9\s\.,!?\-'&quot;()]+$"
+                       title="Only letters, numbers, spaces, and basic punctuation allowed">
                 @error('title')
                     <div class="error-message">{{ $message }}</div>
                 @enderror
@@ -222,7 +232,10 @@
             <div class="form-group">
                 <label for="content">Post Content</label>
                 <textarea id="content" name="content" class="form-control form-textarea" 
-                          placeholder="Write your post content here..." required>{{ old('content') }}</textarea>
+                          placeholder="Write your post content here..." 
+                          required 
+                          maxlength="5000"
+                          data-security-check="true">{{ old('content') }}</textarea>
                 @error('content')
                     <div class="error-message">{{ $message }}</div>
                 @enderror
@@ -232,7 +245,10 @@
                 <label for="hashtags">Hashtags (optional)</label>
                 <input type="text" id="hashtags" name="hashtags" class="form-control" 
                        placeholder="Enter hashtags separated by commas (e.g., #movies, #action, #review)" 
-                       value="{{ old('hashtags') }}">
+                       value="{{ old('hashtags') }}"
+                       maxlength="200"
+                       pattern="^[#a-zA-Z0-9\s,_-]*$"
+                       title="Only letters, numbers, spaces, commas, hashes, underscores and hyphens allowed">
                 @error('hashtags')
                     <div class="error-message">{{ $message }}</div>
                 @enderror
@@ -268,17 +284,81 @@
 
 @push('scripts')
 <script>
-// Simple image preview functionality
+// Security: Content validation patterns
+const suspiciousPatterns = [
+    /<script[\s\S]*?>[\s\S]*?<\/script>/gi,
+    /<iframe[\s\S]*?>/gi,
+    /javascript:/gi,
+    /vbscript:/gi,
+    /on\w+\s*=/gi,
+    /<object[\s\S]*?>/gi,
+    /<embed[\s\S]*?>/gi
+];
+
+// Security: Validate content before submission
+function validateContent(content) {
+    for (let pattern of suspiciousPatterns) {
+        if (pattern.test(content)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Security: Rate limiting for form submission
+let lastSubmission = 0;
+const SUBMISSION_COOLDOWN = 3000; // 3 seconds
+
+// Simple image preview functionality with security checks
 function previewImages(input) {
     const preview = document.getElementById('file-preview');
     const selectedFiles = document.getElementById('selected-files');
+    const maxFiles = 5;
+    const maxSize = 5 * 1024 * 1024; // 5MB
+    
+    console.log('previewImages called with files:', input.files);
+    
     preview.innerHTML = '';
     selectedFiles.textContent = '';
 
     if (input.files && input.files.length > 0) {
+        console.log('Files selected:', input.files.length);
+        
+        // Security: Limit number of files
+        if (input.files.length > maxFiles) {
+            alert(`Maximum ${maxFiles} images allowed`);
+            input.value = '';
+            return;
+        }
+        
         selectedFiles.textContent = `${input.files.length} file(s) selected`;
         
         Array.from(input.files).forEach((file, index) => {
+            console.log(`Processing file ${index + 1}:`, {
+                name: file.name,
+                type: file.type,
+                size: file.size
+            });
+            
+            // Security: Validate file size
+            if (file.size > maxSize) {
+                console.error('File too large:', file.name, file.size);
+                alert(`File ${file.name} is too large. Maximum size is 5MB.`);
+                input.value = '';
+                return;
+            }
+            
+            // Security: Validate file type
+            const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
+            if (!allowedTypes.includes(file.type)) {
+                console.error('Invalid file type:', file.name, file.type);
+                alert(`File ${file.name} is not a valid image type. Detected type: ${file.type}`);
+                input.value = '';
+                return;
+            }
+            
+            console.log('File validation passed for:', file.name);
+            
             if (file.type.startsWith('image/')) {
                 const previewItem = document.createElement('div');
                 previewItem.className = 'file-preview-item';
@@ -294,8 +374,80 @@ function previewImages(input) {
     }
 }
 
-// Auto-hide alerts after 5 seconds
 document.addEventListener('DOMContentLoaded', function() {
+    // Security: Form submission validation
+    const form = document.getElementById('createPostForm');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    
+    form.addEventListener('submit', function(e) {
+        console.log('Form submission attempted');
+        
+        // Debug: Log file upload state
+        const fileInput = document.getElementById('images');
+        if (fileInput && fileInput.files) {
+            console.log('Files to upload:', fileInput.files.length);
+            Array.from(fileInput.files).forEach((file, index) => {
+                console.log(`File ${index + 1}:`, {
+                    name: file.name,
+                    type: file.type,
+                    size: file.size
+                });
+            });
+        }
+        
+        const now = Date.now();
+        
+        // Security: Rate limiting check
+        if (now - lastSubmission < SUBMISSION_COOLDOWN) {
+            e.preventDefault();
+            alert('Please wait before submitting again.');
+            return;
+        }
+        
+        // Security: Content validation
+        const content = document.getElementById('content').value;
+        const title = document.getElementById('title').value;
+        
+        if (!validateContent(content) || !validateContent(title)) {
+            e.preventDefault();
+            alert('Content contains prohibited elements.');
+            return;
+        }
+        
+        // Security: Check honeypot field
+        const honeypot = form.querySelector('input[name="honeypot"]');
+        if (honeypot && honeypot.value !== '') {
+            e.preventDefault();
+            return; // Silent fail for bots
+        }
+        
+        // Update last submission time
+        lastSubmission = now;
+        
+        // Disable submit button to prevent double submission
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+        
+        // Re-enable after 5 seconds in case of error
+        setTimeout(() => {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Post';
+        }, 5000);
+    });
+    
+    // Security: Real-time content validation
+    const contentField = document.getElementById('content');
+    contentField.addEventListener('input', function() {
+        const content = this.value;
+        if (!validateContent(content)) {
+            this.style.borderColor = '#ff6b6b';
+            this.title = 'Content contains prohibited elements';
+        } else {
+            this.style.borderColor = '';
+            this.title = '';
+        }
+    });
+    
     // Auto-hide alerts after 5 seconds
     const alerts = document.querySelectorAll('.success-message, .error-message');
     alerts.forEach(alert => {
@@ -304,6 +456,19 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert.style.opacity = '0';
                 setTimeout(() => alert.remove(), 300);
             }, 5000);
+        }
+    });
+    
+    // SVG Error Prevention: Fix any malformed SVG viewBox attributes
+    const svgElements = document.querySelectorAll('svg[viewBox]');
+    svgElements.forEach(svg => {
+        const viewBox = svg.getAttribute('viewBox');
+        // Check if viewBox contains percentage values (invalid)
+        if (viewBox && viewBox.includes('%')) {
+            console.warn('Fixed malformed SVG viewBox:', viewBox);
+            // Convert "0 0 100% 4" to "0 0 100 4"
+            const fixedViewBox = viewBox.replace(/(\d+)%/g, '$1');
+            svg.setAttribute('viewBox', fixedViewBox);
         }
     });
 });

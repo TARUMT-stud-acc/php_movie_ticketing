@@ -156,6 +156,39 @@ Route::delete('/forum/{id}', [ForumController::class, 'deletePost'])->name('foru
 Route::get('/forum/{id}/edit', [ForumController::class, 'edit'])->name('forum.edit');
 Route::put('/forum/{id}', [ForumController::class, 'update'])->name('forum.update');
 
+// Test routes for debugging image upload
+Route::get('/test-upload', function () {
+    return view('test-upload');
+});
+
+Route::post('/test-upload', function (Illuminate\Http\Request $request) {
+    \Log::info('Test upload attempted', [
+        'has_file' => $request->hasFile('test_image'),
+        'request_all' => $request->all()
+    ]);
+    
+    if ($request->hasFile('test_image')) {
+        $file = $request->file('test_image');
+        \Log::info('File details', [
+            'name' => $file->getClientOriginalName(),
+            'mime_type' => $file->getMimeType(),
+            'size' => $file->getSize(),
+            'extension' => $file->getClientOriginalExtension()
+        ]);
+        
+        try {
+            $path = $file->store('test-uploads', 'public');
+            \Log::info('File stored successfully', ['path' => $path]);
+            return redirect()->back()->with('success', 'File uploaded successfully! Path: ' . $path);
+        } catch (\Exception $e) {
+            \Log::error('File upload failed', ['error' => $e->getMessage()]);
+            return redirect()->back()->with('error', 'Upload failed: ' . $e->getMessage());
+        }
+    }
+    
+    return redirect()->back()->with('error', 'No file selected');
+});
+
 // Debug route to check current user
 Route::get('/debug-user', function () {
     $user = Auth::user();

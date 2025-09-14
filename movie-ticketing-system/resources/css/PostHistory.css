@@ -1,4 +1,17 @@
 /* Post History Styles - Enhanced Version */
+
+/* SVG Error Prevention */
+svg[viewBox*="%"] {
+    /* Hide any SVG with percentage in viewBox to prevent console errors */
+    display: none !important;
+}
+
+svg {
+    /* Ensure SVGs render correctly */
+    max-width: 100%;
+    height: auto;
+}
+
 .post-history-container {
     max-width: 1200px;
     margin: 0 auto;

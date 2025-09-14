@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\Log;
 use App\Events\PostCreated;
 use App\Events\PostUpdated;
 use App\Events\PostDeleted;
@@ -17,6 +18,8 @@ class Post extends Model
 
     /**
      * The attributes that are mass assignable.
+     * 
+     * SECURITY: Only allow specific fields to prevent mass assignment vulnerabilities
      *
      * @var array<int, string>
      */
@@ -25,8 +28,21 @@ class Post extends Model
         'content',
         'image_path',
         'userID',
+    ];
+
+    /**
+     * The attributes that should NOT be mass assignable
+     * 
+     * SECURITY: Protect sensitive fields from mass assignment
+     *
+     * @var array<int, string>
+     */
+    protected $guarded = [
+        'id',
         'noOfLikes',
         'noOfComments',
+        'created_at',
+        'updated_at',
     ];
 
     /**
@@ -143,7 +159,7 @@ class Post extends Model
         $isLiked = $this->likes()->where('userID', $userId)->exists();
         
         // Debug logging
-        \Log::info('Checking if post is liked by user', [
+        Log::info('Checking if post is liked by user', [
             'post_id' => $this->id,
             'user_id' => $userId,
             'is_liked' => $isLiked,

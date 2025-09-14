@@ -20,6 +20,93 @@ use Illuminate\Support\Facades\Validator;
 class ForumController extends Controller
 {
     /**
+     * Security middleware and rate limiting
+     */
+    public function __construct()
+    {
+        // Apply rate limiting to prevent spam
+        $this->middleware('throttle:60,1')->only(['store', 'addComment', 'toggleLike']);
+        
+        // Additional security middleware for sensitive operations
+        $this->middleware('throttle:10,1')->only(['deletePost', 'update']);
+    }
+
+    /**
+     * Validate user access and prevent broken access control
+     */
+    private function validateUserAccess($userId = null)
+    {
+        // Check if user is authenticated
+        if (!Session::has('user_id')) {
+            throw new \Exception('Authentication required');
+        }
+
+        $sessionUserId = Session::get('user_id');
+        
+        // Validate session user exists
+        $user = \App\Models\User::where('userID', $sessionUserId)->first();
+        if (!$user) {
+            Session::flush(); // Clear invalid session
+            throw new \Exception('Invalid user session');
+        }
+
+        // If specific user ID provided, validate ownership
+        if ($userId && $userId !== $sessionUserId) {
+            throw new \Exception('Access denied: Insufficient permissions');
+        }
+
+        return $user;
+    }
+
+    /**
+     * Sanitize and validate input data to prevent mass assignment
+     */
+    private function sanitizePostData(Request $request, $isUpdate = false)
+    {
+        // Define allowed fields only
+        $allowedFields = [
+            'title' => 'required|string|min:3|max:200',
+            'content' => 'required|string|min:10|max:5000',
+            'hashtags' => 'nullable|string|max:200',
+        ];
+
+        if (!$isUpdate) {
+            $allowedFields['images.*'] = 'nullable|image|mimes:jpeg,png,jpg,gif|max:5120';
+        }
+
+        // For file validation, we need to validate the entire request, not just selected fields
+        $dataToValidate = $request->only(['title', 'content', 'hashtags']);
+        
+        // Add images for validation if they exist
+        if ($request->hasFile('images')) {
+            $dataToValidate['images'] = $request->file('images');
+            Log::info('Images added to validation', [
+                'image_count' => count($request->file('images')),
+                'first_image_mime' => $request->file('images')[0]->getMimeType() ?? 'unknown'
+            ]);
+        }
+        
+        Log::info('Data being validated', [
+            'data_keys' => array_keys($dataToValidate),
+            'validation_rules' => $allowedFields
+        ]);
+        
+        // Validate the data
+        $validator = Validator::make($dataToValidate, $allowedFields);
+        
+        if ($validator->fails()) {
+            throw new \Exception('Validation failed: ' . implode(', ', $validator->errors()->all()));
+        }
+
+        // Return only sanitized, allowed data (excluding images as they're handled separately)
+        return [
+            'title' => strip_tags(trim($request->input('title'))),
+            'content' => strip_tags($request->input('content'), '<p><br><strong><em><ul><ol><li>'),
+            'hashtags' => $request->input('hashtags', ''),
+        ];
+    }
+
+    /**
      * Display the forum page.
      */
     public function index(Request $request)
@@ -71,80 +158,225 @@ class ForumController extends Controller
      */
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'title' => 'required|string|min:3|max:200',
-            'content' => 'required|string|min:10|max:5000',
-            'hashtags' => 'nullable|string|max:200',
-            'images.*' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:5120', // 5MB max
-        ]);
-
-        if ($validator->fails()) {
-            return redirect()->back()
-                ->withErrors($validator)
-                ->withInput()
-                ->with('error', 'Please fix the validation errors.');
-        }
-
-        if (!Session::has('user_id')) {
-            return redirect()->route('login')->with('error', 'Please log in to create a post.');
-        }
-        
-        $user = \App\Models\User::where('userID', Session::get('user_id'))->first();
-        if (!$user) {
-            return redirect()->route('login')->with('error', 'User not found.');
-        }
-
-        // Create the post
         try {
-            $post = Post::create([
-                'title' => $request->title,
-                'content' => $request->input('content'),
-                'userID' => $user->userID,
-            ]);
+            // Validate user access and get authenticated user
+            $user = $this->validateUserAccess();
             
+            // Sanitize and validate input data
+            $sanitizedData = $this->sanitizePostData($request);
+            
+            // Additional security: Check for suspicious content
+            if ($this->containsSuspiciousContent($sanitizedData['content'])) {
+                Log::warning('Suspicious content detected', [
+                    'user_id' => $user->userID,
+                    'content_preview' => substr($sanitizedData['content'], 0, 100)
+                ]);
+                return redirect()->back()
+                    ->withInput()
+                    ->with('error', 'Content contains prohibited elements.');
+            }
+
+            // Create the post with explicit field assignment (prevent mass assignment)
+            $post = new Post();
+            $post->title = $sanitizedData['title'];
+            $post->content = $sanitizedData['content'];
+            $post->userID = $user->userID; // Force authenticated user ID
+            $post->noOfLikes = 0; // Explicitly set to prevent manipulation
+            $post->noOfComments = 0; // Explicitly set to prevent manipulation
+            $post->save();
+
+            // Handle image uploads with additional validation
+            if ($request->hasFile('images')) {
+                $this->handleImageUpload($request, $post, $user->userID);
+            }
+
+            // Process hashtags with validation
+            if (!empty($sanitizedData['hashtags'])) {
+                $this->processHashtagsSecure($post->id, $sanitizedData['hashtags'], $user->userID);
+            }
+
             Log::info('Post created successfully', [
                 'post_id' => $post->id,
-                'title' => $post->title,
-                'user_id' => $user->userID
+                'user_id' => $user->userID,
+                'title' => $sanitizedData['title']
+            ]);
+
+            return redirect()->route('forum.index')
+                ->with('success', 'Post created successfully!');
+                
+        } catch (\Exception $e) {
+            Log::error('Post creation failed', [
+                'user_id' => Session::get('user_id'),
+                'error' => $e->getMessage()
             ]);
             
-            // Dispatch PostCreated event
-            event(new \App\Events\PostCreated($post));
-            
-        } catch (\Exception $e) {
-            Log::error('Error creating post: ' . $e->getMessage());
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Failed to create post. Please try again.');
+                ->with('error', 'Failed to create post: ' . $e->getMessage());
         }
+    }
 
-        // Handle image uploads
-        if ($request->hasFile('images')) {
-            $imagePaths = [];
-            foreach ($request->file('images') as $image) {
-                $path = $image->store('forum/posts', 'public');
-                $imagePaths[] = $path;
+    /**
+     * Check for suspicious content patterns
+     */
+    private function containsSuspiciousContent($content)
+    {
+        $suspiciousPatterns = [
+            '/<script/i',
+            '/<iframe/i',
+            '/javascript:/i',
+            '/vbscript:/i',
+            '/onload=/i',
+            '/onclick=/i',
+            '/onerror=/i',
+            '/<object/i',
+            '/<embed/i',
+        ];
+
+        foreach ($suspiciousPatterns as $pattern) {
+            if (preg_match($pattern, $content)) {
+                return true;
             }
-            $post->image_path = implode('|', $imagePaths);
-            $post->save();
         }
+        
+        return false;
+    }
 
-        // Process hashtags
-        if (!empty($request->hashtags)) {
+    /**
+     * Handle secure image upload with validation
+     */
+    private function handleImageUpload(Request $request, Post $post, $userId)
+    {
+        $imagePaths = [];
+        $maxFileSize = 5 * 1024 * 1024; // 5MB
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/jpg', 'image/gif'];
+        
+        Log::info('handleImageUpload called', [
+            'has_files' => $request->hasFile('images'),
+            'files_count' => $request->hasFile('images') ? count($request->file('images')) : 0
+        ]);
+        
+        if (!$request->hasFile('images') || !$request->file('images')) {
+            Log::warning('No images found in request');
+            return;
+        }
+        
+        foreach ($request->file('images') as $image) {
+            Log::info('Processing image', [
+                'original_name' => $image->getClientOriginalName(),
+                'mime_type' => $image->getMimeType(),
+                'size' => $image->getSize(),
+                'extension' => $image->getClientOriginalExtension()
+            ]);
+            
+            // Validate file size
+            if ($image->getSize() > $maxFileSize) {
+                Log::error('Image file too large', [
+                    'file' => $image->getClientOriginalName(),
+                    'size' => $image->getSize(),
+                    'max_size' => $maxFileSize
+                ]);
+                throw new \Exception('Image file too large. Maximum size is 5MB.');
+            }
+            
+            // Validate MIME type
+            if (!in_array($image->getMimeType(), $allowedMimes)) {
+                Log::error('Invalid image MIME type', [
+                    'file' => $image->getClientOriginalName(),
+                    'mime_type' => $image->getMimeType(),
+                    'allowed_mimes' => $allowedMimes
+                ]);
+                throw new \Exception('Invalid image type. Only JPEG, PNG, and GIF are allowed.');
+            }
+            
+            // Generate secure filename
+            $filename = 'post_' . $post->id . '_' . time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
+            
+            Log::info('Attempting to store image', [
+                'filename' => $filename,
+                'storage_path' => 'forum/posts/' . $userId
+            ]);
+            
             try {
-                $this->processHashtags($post->id, $request->hashtags);
-                Log::info('Hashtags processed successfully', [
-                    'post_id' => $post->id,
-                    'hashtags' => $request->hashtags
+                $path = $image->storeAs('forum/posts/' . $userId, $filename, 'public');
+                $imagePaths[] = $path;
+                
+                Log::info('Image stored successfully', [
+                    'path' => $path,
+                    'full_path' => storage_path('app/public/' . $path)
                 ]);
             } catch (\Exception $e) {
-                Log::error('Error processing hashtags: ' . $e->getMessage());
-                // Don't fail the entire post creation for hashtag errors
+                Log::error('Failed to store image', [
+                    'filename' => $filename,
+                    'error' => $e->getMessage()
+                ]);
+                throw new \Exception('Failed to store image: ' . $e->getMessage());
             }
         }
+        
+        if (!empty($imagePaths)) {
+            $post->image_path = implode('|', $imagePaths);
+            $post->save();
+            
+            Log::info('Post updated with image paths', [
+                'post_id' => $post->id,
+                'image_paths' => $imagePaths
+            ]);
+        }
+    }
 
-        return redirect()->route('forum.index')
-            ->with('success', 'Post created successfully!');
+    /**
+     * Process hashtags with security validation
+     */
+    private function processHashtagsSecure($postId, $hashtagsText, $userId)
+    {
+        // Sanitize hashtags
+        $hashtagsText = strip_tags($hashtagsText);
+        $hashtagsText = preg_replace('/[^a-zA-Z0-9\s#,_-]/', '', $hashtagsText);
+        
+        // Limit number of hashtags
+        $hashtags = array_slice(
+            array_filter(
+                array_map('trim', explode(',', $hashtagsText))
+            ), 
+            0, 10 // Max 10 hashtags
+        );
+
+        $post = Post::findOrFail($postId);
+        
+        // Verify post ownership
+        if ($post->userID !== $userId) {
+            throw new \Exception('Access denied: Cannot modify hashtags for this post');
+        }
+
+        foreach ($hashtags as $hashtagText) {
+            $hashtagText = ltrim($hashtagText, '#'); // Remove # prefix if present
+            $hashtagText = substr($hashtagText, 0, 50); // Limit length
+            
+            if (strlen($hashtagText) >= 2) {
+                $hashtag = Hashtag::firstOrCreate(['hashtag' => $hashtagText]);
+                
+                Log::info('Processing hashtag', [
+                    'hashtag_text' => $hashtagText,
+                    'hashtag_id' => $hashtag->id,
+                    'post_id' => $postId
+                ]);
+                
+                // Check if relationship already exists
+                if (!$post->hashtags()->where('hashtagID', $hashtag->id)->exists()) {
+                    $post->hashtags()->attach($hashtag->id);
+                    Log::info('Hashtag attached to post', [
+                        'hashtag_id' => $hashtag->id,
+                        'post_id' => $postId
+                    ]);
+                } else {
+                    Log::info('Hashtag relationship already exists', [
+                        'hashtag_id' => $hashtag->id,
+                        'post_id' => $postId
+                    ]);
+                }
+            }
+        }
     }
 
     /**
@@ -152,58 +384,116 @@ class ForumController extends Controller
      */
     public function history(Request $request)
     {
-        if (!Session::has('user_id')) {
-            return redirect()->route('login')->with('error', 'Please log in to view your post history.');
-        }
+        try {
+            // Validate user access
+            $user = $this->validateUserAccess();
+            
+            // Sanitize search input to prevent XSS
+            $search = $request->get('search');
+            if ($search) {
+                $search = strip_tags(trim($search));
+                $search = htmlspecialchars($search, ENT_QUOTES, 'UTF-8');
+            }
+            
+            // Validate and sanitize sort parameter
+            $allowedSortOptions = ['recent', 'popular', 'comments', 'least_recent', 'least_popular', 'least_comments'];
+            $sort = $request->get('sort', 'recent');
+            if (!in_array($sort, $allowedSortOptions)) {
+                $sort = 'recent'; // Default to safe option
+            }
 
-        $user = \App\Models\User::where('userID', Session::get('user_id'))->first();
-        if (!$user) {
-            return redirect()->route('login')->with('error', 'User not found.');
-        }
+            // Log access attempt for security monitoring
+            Log::info('Post history accessed', [
+                'user_id' => $user->userID,
+                'search_query' => $search,
+                'sort_option' => $sort
+            ]);
 
-        $search = $request->get('search');
-        $sort = $request->get('sort', 'recent');
+            // Get user posts with strict ownership validation
+            $postsQuery = Post::where('userID', $user->userID)
+                            ->with(['hashtags', 'likes', 'comments']);
 
-        // Get user posts directly from database
-        $postsQuery = Post::where('userID', $user->userID)->with(['hashtags', 'likes', 'comments']);
+            // Apply sanitized search filter
+            if (!empty($search)) {
+                $postsQuery->where(function ($query) use ($search) {
+                    $query->where('title', 'like', "%{$search}%")
+                          ->orWhere('content', 'like', "%{$search}%");
+                });
+            }
 
-        // Apply search filter
-        if (!empty($search)) {
-            $postsQuery->where(function ($query) use ($search) {
-                $query->where('title', 'like', "%{$search}%")
-                      ->orWhere('content', 'like', "%{$search}%");
+            // Apply sorting with validation
+            $posts = $postsQuery->sortBy($sort)->paginate(10);
+
+            // Transform posts data with security considerations
+            $posts->getCollection()->transform(function ($post) use ($user) {
+                // Double-check ownership during transformation
+                if ($post->userID !== $user->userID) {
+                    Log::warning('Unauthorized post access attempt', [
+                        'user_id' => $user->userID,
+                        'post_id' => $post->id,
+                        'post_owner' => $post->userID
+                    ]);
+                    return null; // Filter out unauthorized posts
+                }
+                
+                return [
+                    'id' => $post->id,
+                    'title' => htmlspecialchars($post->title, ENT_QUOTES, 'UTF-8'),
+                    'content' => htmlspecialchars(substr($post->content, 0, 200), ENT_QUOTES, 'UTF-8') . '...',
+                    'formatted_date' => $post->created_at->diffForHumans(),
+                    'like_count' => (int) $post->like_count,
+                    'comment_count' => (int) $post->comment_count,
+                    'hashtags' => $post->hashtags->pluck('hashtag')->toArray(),
+                    'images' => $this->sanitizeImagePaths($post->images),
+                    'created_at' => $post->created_at,
+                    'updated_at' => $post->updated_at,
+                ];
             });
-        }
 
-        // Apply sorting
-        $posts = $postsQuery->sortBy($sort)->paginate(10);
+            // Filter out null values (unauthorized posts)
+            $posts->setCollection($posts->getCollection()->filter());
 
-        // Transform posts data for the view
-        $posts->getCollection()->transform(function ($post) {
-            return [
-                'id' => $post->id,
-                'title' => $post->title,
-                'content' => $post->content,
-                'formatted_date' => $post->created_at->diffForHumans(),
-                'like_count' => $post->like_count,
-                'comment_count' => $post->comment_count,
-                'hashtags' => $post->hashtags->pluck('hashtag')->toArray(),
-                'images' => $post->images,
-                'created_at' => $post->created_at,
-                'updated_at' => $post->updated_at,
+            // Calculate user statistics with ownership validation
+            $stats = [
+                'total_posts' => Post::where('userID', $user->userID)->count(),
+                'total_likes' => Post::where('userID', $user->userID)->sum('noOfLikes'),
+                'total_comments' => Comment::whereHas('post', function ($query) use ($user) {
+                    $query->where('userID', $user->userID);
+                })->count(),
             ];
-        });
 
-        // Calculate user statistics
-        $stats = [
-            'total_posts' => Post::where('userID', $user->userID)->count(),
-            'total_likes' => Post::where('userID', $user->userID)->sum('noOfLikes'),
-            'total_comments' => Post::where('userID', $user->userID)->sum('noOfComments'),
-            'total_likes_given' => PostLike::where('userID', $user->userID)->count(),
-            'total_comments_made' => Comment::where('userID', $user->userID)->where('is_deleted', false)->count(),
-        ];
+            return view('forum.history', compact('posts', 'stats', 'search', 'sort'));
+            
+        } catch (\Exception $e) {
+            Log::error('Post history access failed', [
+                'user_id' => Session::get('user_id'),
+                'error' => $e->getMessage()
+            ]);
+            
+            return redirect()->route('login')->with('error', $e->getMessage());
+        }
+    }
 
-        return view('forum.history', compact('posts', 'stats', 'search', 'sort'));
+    /**
+     * Sanitize image paths to prevent path traversal
+     */
+    private function sanitizeImagePaths($images)
+    {
+        if (empty($images)) {
+            return [];
+        }
+        
+        if (is_string($images)) {
+            $imageArray = explode('|', $images);
+        } else {
+            $imageArray = $images;
+        }
+        
+        return array_map(function($path) {
+            // Remove any path traversal attempts
+            $path = str_replace(['../', '../', '..\\'], '', $path);
+            return htmlspecialchars($path, ENT_QUOTES, 'UTF-8');
+        }, $imageArray);
     }
 
     /**
@@ -369,23 +659,42 @@ class ForumController extends Controller
      */
     public function edit($id)
     {
-        if (!Session::has('user_id')) {
-            return redirect()->route('login')->with('error', 'Please log in to edit posts.');
+        try {
+            // Validate user access
+            $user = $this->validateUserAccess();
+            
+            // Validate post ID format
+            if (!is_numeric($id) || $id <= 0) {
+                throw new \Exception('Invalid post ID');
+            }
+            
+            $post = Post::findOrFail($id);
+
+            // Strict ownership validation
+            $this->validateUserAccess($post->userID);
+
+            // Log access attempt
+            Log::info('Post edit page accessed', [
+                'user_id' => $user->userID,
+                'post_id' => $id
+            ]);
+
+            // Sanitize post data for display
+            $post->title = htmlspecialchars($post->title, ENT_QUOTES, 'UTF-8');
+            $post->content = htmlspecialchars($post->content, ENT_QUOTES, 'UTF-8');
+            
+            return view('forum.edit', compact('post'));
+            
+        } catch (\Exception $e) {
+            Log::warning('Unauthorized post edit attempt', [
+                'user_id' => Session::get('user_id'),
+                'post_id' => $id,
+                'error' => $e->getMessage()
+            ]);
+            
+            return redirect()->route('forum.history')
+                ->with('error', 'Access denied: ' . $e->getMessage());
         }
-
-        $user = \App\Models\User::where('userID', Session::get('user_id'))->first();
-        if (!$user) {
-            return redirect()->route('login')->with('error', 'User not found.');
-        }
-
-        $post = Post::findOrFail($id);
-
-        // Check if user owns the post
-        if ($post->userID !== $user->userID) {
-            return redirect()->back()->with('error', 'You can only edit your own posts.');
-        }
-
-        return view('forum.edit', compact('post'));
     }
 
     /**

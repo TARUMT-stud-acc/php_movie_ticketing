@@ -32,9 +32,14 @@
     <!-- Filter Section -->
     <div class="filter-section">
         <form method="GET" action="{{ route('forum.history') }}" class="filter-controls">
+            @csrf
             <div class="search-box">
-                <input type="text" name="search" value="{{ $search }}" 
-                       class="search-input" placeholder="Search your posts...">
+                <input type="text" name="search" value="{{ htmlspecialchars($search ?? '', ENT_QUOTES, 'UTF-8') }}" 
+                       class="search-input" 
+                       placeholder="Search your posts..."
+                       maxlength="100"
+                       pattern="^[a-zA-Z0-9\s\.,!?\-'&quot;()]+$"
+                       title="Only letters, numbers, spaces, and basic punctuation allowed">
                 <button type="submit" class="search-btn">
                     <i class="fas fa-search"></i>
                 </button>
@@ -73,10 +78,16 @@
                                 <span>Edit</span>
                             </a>
                             <form method="POST" action="{{ route('forum.delete', $post['id']) }}" 
-                                  onsubmit="return confirm('Are you sure you want to delete this post?')" 
-                                  style="display: inline;">
+                                  onsubmit="return confirmDelete(this)" 
+                                  style="display: inline;"
+                                  data-post-id="{{ $post['id'] }}"
+                                  data-post-title="{{ htmlspecialchars($post['title'], ENT_QUOTES, 'UTF-8') }}">
                                 @csrf
                                 @method('DELETE')
+                                
+                                {{-- Additional security: Verify post ownership --}}
+                                <input type="hidden" name="post_verification" value="{{ md5($post['id'] . session('user_id')) }}">
+                                
                                 <button type="submit" class="action-btn delete-btn">
                                     <i class="fas fa-trash"></i>
                                     <span>Delete</span>
@@ -166,14 +177,121 @@
 
 @push('scripts')
 <script>
+// Security: Enhanced delete confirmation with rate limiting
+let lastDeleteAttempt = 0;
+const DELETE_COOLDOWN = 2000; // 2 seconds between delete attempts
+
+function confirmDelete(form) {
+    const now = Date.now();
+    
+    // Security: Rate limiting for delete operations
+    if (now - lastDeleteAttempt < DELETE_COOLDOWN) {
+        alert('Please wait before attempting another delete operation.');
+        return false;
+    }
+    
+    const postTitle = form.getAttribute('data-post-title') || 'this post';
+    const postId = form.getAttribute('data-post-id');
+    
+    // Security: Additional validation
+    if (!postId || isNaN(postId)) {
+        alert('Invalid post ID. Operation cancelled.');
+        return false;
+    }
+    
+    const confirmation = confirm(`Are you sure you want to permanently delete "${postTitle}"?\n\nThis action cannot be undone.`);
+    
+    if (confirmation) {
+        lastDeleteAttempt = now;
+        
+        // Disable the form to prevent double-submission
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Deleting...';
+        }
+        
+        // Log the delete attempt (client-side for security audit)
+        console.log(`Delete operation initiated for post ID: ${postId} at ${new Date().toISOString()}`);
+    }
+    
+    return confirmation;
+}
+
+// Security: Input sanitization for search
+function sanitizeSearchInput() {
+    const searchInput = document.querySelector('input[name="search"]');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            // Remove potentially dangerous characters
+            this.value = this.value.replace(/[<>\"']/g, '');
+            
+            // Limit length
+            if (this.value.length > 100) {
+                this.value = this.value.substring(0, 100);
+            }
+        });
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function() {
-    // Auto-hide alerts after 5 seconds
+    // Initialize security measures
+    sanitizeSearchInput();
+    
+    // Security: Validate sort parameter
+    const sortDropdown = document.querySelector('select[name="sort"]');
+    if (sortDropdown) {
+        const allowedValues = ['recent', 'popular', 'comments', 'least_recent', 'least_popular', 'least_comments'];
+        
+        sortDropdown.addEventListener('change', function() {
+            if (!allowedValues.includes(this.value)) {
+                this.value = 'recent'; // Default to safe option
+            }
+        });
+    }
+    
+    // Security: Prevent form injection in search
+    const filterForm = document.querySelector('.filter-controls');
+    if (filterForm) {
+        filterForm.addEventListener('submit', function(e) {
+            const searchInput = this.querySelector('input[name="search"]');
+            if (searchInput && searchInput.value.includes('<') || searchInput.value.includes('>')) {
+                e.preventDefault();
+                alert('Invalid characters in search query.');
+                return false;
+            }
+        });
+    }
+    
+    // Auto-hide alerts with security consideration
     const alerts = document.querySelectorAll('.alert');
     alerts.forEach(alert => {
+        // Sanitize alert content before showing
+        const alertContent = alert.textContent;
+        if (alertContent.includes('<script') || alertContent.includes('javascript:')) {
+            alert.remove(); // Remove potentially malicious alerts
+            return;
+        }
+        
         setTimeout(() => {
             alert.style.opacity = '0';
             setTimeout(() => alert.remove(), 300);
         }, 5000);
+    });
+    
+    // SVG Error Prevention: Fix any malformed SVG viewBox attributes
+    document.addEventListener('DOMContentLoaded', function() {
+        const svgElements = document.querySelectorAll('svg[viewBox]');
+        svgElements.forEach(svg => {
+            const viewBox = svg.getAttribute('viewBox');
+            // Check if viewBox contains percentage values (invalid)
+            if (viewBox && viewBox.includes('%')) {
+                console.warn('Fixed malformed SVG viewBox:', viewBox);
+                // Convert "0 0 100% 4" to "0 0 100 4"
+                const fixedViewBox = viewBox.replace(/(\d+)%/g, '$1');
+                svg.setAttribute('viewBox', fixedViewBox);
+            }
+        });
     });
 });
 </script>
