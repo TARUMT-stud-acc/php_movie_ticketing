@@ -11,6 +11,7 @@ use App\Models\PostLike;
 use App\Events\PostLiked;
 use App\Events\CommentAdded;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
@@ -160,9 +161,13 @@ class ForumController extends Controller
      */
     public function toggleLike(Request $request, $id)
     {
-        $user = Auth::user();
-        if (!$user) {
+        if (!Session::has('user_id')) {
             return redirect()->back()->with('error', 'Please log in to like posts.');
+        }
+        
+        $user = \App\Models\User::where('userID', Session::get('user_id'))->first();
+        if (!$user) {
+            return redirect()->back()->with('error', 'User not found.');
         }
 
         $post = Post::findOrFail($id);
@@ -174,6 +179,8 @@ class ForumController extends Controller
             $like->delete();
             $liked = false;
             $action = 'unliked';
+            // Create a temporary like object for the event
+            $likeForEvent = new PostLike(['postID' => $id, 'userID' => $user->userID]);
         } else {
             $like = PostLike::create([
                 'postID' => $id,
@@ -181,12 +188,11 @@ class ForumController extends Controller
             ]);
             $liked = true;
             $action = 'liked';
+            $likeForEvent = $like;
         }
 
         // Dispatch PostLiked event for real-time updates
-        if ($like) {
-            event(new PostLiked($like, $action));
-        }
+        event(new PostLiked($likeForEvent, $action));
 
         return redirect()->back()->with('success', $liked ? 'Post liked!' : 'Post unliked!');
     }
@@ -204,9 +210,13 @@ class ForumController extends Controller
             return redirect()->back()->with('error', 'Invalid comment.');
         }
 
-        $user = Auth::user();
-        if (!$user) {
+        if (!Session::has('user_id')) {
             return redirect()->back()->with('error', 'Please log in to comment.');
+        }
+        
+        $user = \App\Models\User::where('userID', Session::get('user_id'))->first();
+        if (!$user) {
+            return redirect()->back()->with('error', 'User not found.');
         }
 
         $post = Post::findOrFail($id);

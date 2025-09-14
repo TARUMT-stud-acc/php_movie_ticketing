@@ -54,6 +54,19 @@
     box-shadow: 0 10px 30px rgba(255, 77, 77, 0.5);
 }
 
+.like-btn.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.like-btn.disabled:hover {
+    transform: none;
+    box-shadow: none;
+}
+
 /* Comment Button Styles */
 .comment-btn {
     background: rgba(33, 150, 243, 0.1);

@@ -463,13 +463,20 @@
                         </div>
                         <div class="post-stats">
                             <div class="stat-item">
-                                <form method="POST" action="{{ route('forum.like', $post->id) }}" class="like-form">
-                                    @csrf
-                                    <button type="submit" class="like-btn {{ $post->isLikedBy(auth()->id()) ? 'liked' : '' }}">
+                                @if(session('user_id'))
+                                    <form method="POST" action="{{ route('forum.like', $post->id) }}" class="like-form">
+                                        @csrf
+                                        <button type="submit" class="like-btn {{ $post->isLikedBy(session('user_id')) ? 'liked' : '' }}">
+                                            <i class="fas fa-heart"></i>
+                                            <span class="like-count">{{ $post->likes_count ?? 0 }}</span>
+                                        </button>
+                                    </form>
+                                @else
+                                    <button class="like-btn disabled" disabled title="Please log in to like posts">
                                         <i class="fas fa-heart"></i>
                                         <span class="like-count">{{ $post->likes_count ?? 0 }}</span>
                                     </button>
-                                </form>
+                                @endif
                             </div>
                             <div class="stat-item">
                                 <button class="comment-toggle-btn" data-post-id="{{ $post->id }}">
@@ -478,7 +485,7 @@
                                 </button>
                             </div>
                             @auth
-                                @if($post->author && $post->author->userID === auth()->id())
+                                @if($post->author && $post->author->userID === session('user_id'))
                                     <div class="stat-item">
                                         <form method="POST" action="{{ route('forum.delete', $post->id) }}" 
                                               onsubmit="return confirm('Are you sure you want to delete this post?')" class="delete-form">
@@ -508,12 +515,18 @@
                                     @endforeach
                                 @endif
                             </div>
-                            <form method="POST" action="{{ route('forum.comment', $post->id) }}" class="comment-form">
-                                @csrf
-                                <input type="text" name="content" class="comment-input" 
-                                       placeholder="Write a comment..." required>
-                                <button type="submit" class="comment-submit">Post</button>
-                            </form>
+                            @if(session('user_id'))
+                                <form method="POST" action="{{ route('forum.comment', $post->id) }}" class="comment-form">
+                                    @csrf
+                                    <input type="text" name="content" class="comment-input" 
+                                           placeholder="Write a comment..." required>
+                                    <button type="submit" class="comment-submit">Post</button>
+                                </form>
+                            @else
+                                <div class="login-prompt">
+                                    <p>Please <a href="/login">log in</a> to comment.</p>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 @empty
