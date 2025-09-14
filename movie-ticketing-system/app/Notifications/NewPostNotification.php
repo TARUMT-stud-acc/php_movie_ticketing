@@ -40,7 +40,7 @@ class NewPostNotification extends Notification implements ShouldQueue
             'type' => 'new_post',
             'post_id' => $this->post->id,
             'post_title' => $this->post->title,
-            'author_id' => $this->post->author_id,
+            'author_id' => $this->post->userID,
             'author_name' => $this->post->author->name,
             'author_initials' => $this->post->author->initials,
             'hashtags' => $this->post->hashtags->pluck('hashtag')->toArray(),

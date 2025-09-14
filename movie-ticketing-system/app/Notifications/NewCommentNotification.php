@@ -41,7 +41,7 @@ class NewCommentNotification extends Notification implements ShouldQueue
             'comment_id' => $this->comment->id,
             'post_id' => $this->comment->post_id,
             'post_title' => $this->comment->post->title,
-            'commenter_id' => $this->comment->user_id,
+            'commenter_id' => $this->comment->userID,
             'commenter_name' => $this->comment->user->name,
             'commenter_initials' => $this->comment->user->initials,
             'comment_preview' => substr($this->comment->content, 0, 100) . '...',

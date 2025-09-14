@@ -29,16 +29,16 @@ class SendCommentNotification implements ShouldQueue
         $post = $comment->post;
         
         // Notify the post author (if they're not the commenter)
-        if ($post->author_id !== $comment->user_id) {
+        if ($post->userID !== $comment->userID) {
             $post->author->notify(new NewCommentNotification($comment));
         }
         
         // Notify other users who have commented on this post
         $otherCommenters = $post->allComments()
-            ->where('user_id', '!=', $comment->user_id)
-            ->where('user_id', '!=', $post->author_id)
+            ->where('userID', '!=', $comment->userID)
+            ->where('userID', '!=', $post->userID)
             ->distinct()
-            ->pluck('user_id');
+            ->pluck('userID');
         
         foreach ($otherCommenters as $userId) {
             $user = \App\Models\User::find($userId);
@@ -46,7 +46,7 @@ class SendCommentNotification implements ShouldQueue
                 $user->notify(new NewCommentNotification($comment));
             }
         }
-        
+
         Log::info('Comment notifications sent', [
             'comment_id' => $comment->id,
             'post_id' => $post->id,

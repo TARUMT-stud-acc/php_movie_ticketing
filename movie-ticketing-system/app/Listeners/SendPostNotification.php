@@ -34,7 +34,7 @@ class SendPostNotification implements ShouldQueue
         // Send notifications to interested users
         foreach ($interestedUsers as $user) {
             // Skip notifying the post author
-            if ($user->id !== $post->author_id) {
+            if ($user->id !== $post->userID) {
                 $user->notify(new NewPostNotification($post));
             }
         }
@@ -56,7 +56,7 @@ class SendPostNotification implements ShouldQueue
         // - Get users who have interacted with similar hashtags
         // - Get users who have liked similar posts
         return User::where('is_active', true)
-                   ->where('id', '!=', $post->author_id)
+                   ->where('userID', '!=', $post->userID)
                    ->limit(50) // Limit to prevent spam
                    ->get();
     }

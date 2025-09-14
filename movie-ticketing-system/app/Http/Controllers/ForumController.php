@@ -151,8 +151,8 @@ class ForumController extends Controller
             'total_posts' => Post::where('userID', $user->userID)->count(),
             'total_likes_received' => Post::where('userID', $user->userID)->withCount('likes')->get()->sum('likes_count'),
             'total_comments_received' => Post::where('userID', $user->userID)->withCount('comments')->get()->sum('comments_count'),
-            'total_likes_given' => PostLike::where('user_id', $user->id)->count(),
-            'total_comments_made' => Comment::where('user_id', $user->id)->where('is_deleted', false)->count(),
+            'total_likes_given' => PostLike::where('userID', $user->userID)->count(),
+            'total_comments_made' => Comment::where('userID', $user->userID)->where('is_deleted', false)->count(),
         ];
 
         return view('forum.history', compact('posts', 'stats', 'search', 'sort'));
@@ -474,8 +474,8 @@ class ForumController extends Controller
             'total_posts' => Post::where('userID', $user->userID)->count(),
             'total_likes_received' => Post::where('userID', $user->userID)->withCount('likes')->get()->sum('likes_count'),
             'total_comments_received' => Post::where('userID', $user->userID)->withCount('comments')->get()->sum('comments_count'),
-            'total_likes_given' => PostLike::where('user_id', $user->id)->count(),
-            'total_comments_made' => Comment::where('user_id', $user->id)->where('is_deleted', false)->count(),
+            'total_likes_given' => PostLike::where('userID', $user->userID)->count(),
+            'total_comments_made' => Comment::where('userID', $user->userID)->where('is_deleted', false)->count(),
         ];
 
         return response()->json($stats);

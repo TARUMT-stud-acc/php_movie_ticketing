@@ -40,7 +40,7 @@ class PostLikedNotification extends Notification implements ShouldQueue
             'type' => 'post_liked',
             'post_id' => $this->postLike->post_id,
             'post_title' => $this->postLike->post->title,
-            'liker_id' => $this->postLike->user_id,
+            'liker_id' => $this->postLike->userID,
             'liker_name' => $this->postLike->user->name,
             'liker_initials' => $this->postLike->user->initials,
             'like_count' => $this->postLike->post->like_count,
